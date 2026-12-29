@@ -488,14 +488,12 @@ func (r *RepairServiceImpl) applyRepairs(ctx context.Context, repairCtx *repairC
 	needsMimetypeFix := len(actionsByType["fix_mimetype_content"]) > 0 ||
 		len(actionsByType["fix_mimetype_order"]) > 0 ||
 		len(actionsByType["fix_mimetype_compression"]) > 0
-	needsContainerFix := len(actionsByType["create_container_xml"]) > 0
-
-	filesProcessed := make(map[string]bool)
+	plan := makeArchivePlan(repairCtx, actionsByType)
 
 	if err := r.writeMimetype(repairCtx.zipWriter); err != nil {
 		return err
 	}
-	filesProcessed["mimetype"] = true
+	plan.filesProcessed["mimetype"] = true
 	if needsMimetypeFix {
 		repairCtx.applied = append(
 			repairCtx.applied,
@@ -504,6 +502,32 @@ func (r *RepairServiceImpl) applyRepairs(ctx context.Context, repairCtx *repairC
 		)
 	}
 
+	if err := r.copyMembers(ctx, repairCtx, plan); err != nil {
+		return err
+	}
+	if err := r.writeNavigation(repairCtx, plan); err != nil {
+		return err
+	}
+	if err := r.rebuildPackages(repairCtx, plan); err != nil {
+		return err
+	}
+	return r.writeMissingMembers(repairCtx, plan)
+}
+
+type archivePlan struct {
+	filesProcessed    map[string]bool
+	actionsByType     map[string][]ports.RepairAction
+	needsContainerFix bool
+	contentActions    map[string]ports.RepairAction
+	opfActions        map[string][]ports.RepairAction
+	opfRebuildPlans   map[string]ports.RepairAction
+	opfCreatePlans    map[string]ports.RepairAction
+	xhtmlCreatePlans  map[string]ports.RepairAction
+	navRepairPlans    map[string]ports.RepairAction
+	navPlans          map[string]navPlan
+}
+
+func makeArchivePlan(repairCtx *repairContext, actionsByType map[string][]ports.RepairAction) *archivePlan {
 	contentActions := make(map[string]ports.RepairAction)
 	for _, action := range actionsByType["add_doctype"] {
 		contentActions[action.Target] = action
@@ -566,25 +590,36 @@ func (r *RepairServiceImpl) applyRepairs(ctx context.Context, repairCtx *repairC
 		}
 	}
 
+	return &archivePlan{filesProcessed: make(map[string]bool), actionsByType: actionsByType, needsContainerFix: len(actionsByType["create_container_xml"]) > 0,
+		contentActions:   contentActions,
+		opfActions:       opfActions,
+		opfRebuildPlans:  opfRebuildPlans,
+		opfCreatePlans:   opfCreatePlans,
+		xhtmlCreatePlans: xhtmlCreatePlans,
+		navRepairPlans:   navRepairPlans,
+		navPlans:         navPlans,
+	}
+}
+func (r *RepairServiceImpl) copyMembers(ctx context.Context, repairCtx *repairContext, plan *archivePlan) error {
 	for _, f := range repairCtx.zipReader.File {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if filesProcessed[f.Name] {
+		if plan.filesProcessed[f.Name] {
 			continue
 		}
 
-		if _, shouldRepair := navRepairPlans[f.Name]; shouldRepair {
-			filesProcessed[f.Name] = true
+		if _, shouldRepair := plan.navRepairPlans[f.Name]; shouldRepair {
+			plan.filesProcessed[f.Name] = true
 			continue
 		}
 
-		if needsContainerFix && f.Name == ContainerXMLPath {
+		if plan.needsContainerFix && f.Name == ContainerXMLPath {
 			if err := r.writeContainerXML(repairCtx.zipWriter); err != nil {
 				return err
 			}
-			filesProcessed[f.Name] = true
-			repairCtx.applied = append(repairCtx.applied, actionsByType["create_container_xml"]...)
+			plan.filesProcessed[f.Name] = true
+			repairCtx.applied = append(repairCtx.applied, plan.actionsByType["create_container_xml"]...)
 			continue
 		}
 
@@ -598,7 +633,7 @@ func (r *RepairServiceImpl) applyRepairs(ctx context.Context, repairCtx *repairC
 			return fmt.Errorf("failed to read file %s: %w", f.Name, err)
 		}
 
-		if action, exists := contentActions[f.Name]; exists {
+		if action, exists := plan.contentActions[f.Name]; exists {
 			if action.Type == "repair_content_structure" {
 				data = minimalXHTMLContent()
 			} else {
@@ -607,15 +642,15 @@ func (r *RepairServiceImpl) applyRepairs(ctx context.Context, repairCtx *repairC
 			repairCtx.applied = append(repairCtx.applied, action)
 		}
 
-		if _, shouldRebuild := opfRebuildPlans[f.Name]; shouldRebuild {
-			filesProcessed[f.Name] = true
+		if _, shouldRebuild := plan.opfRebuildPlans[f.Name]; shouldRebuild {
+			plan.filesProcessed[f.Name] = true
 			continue
 		}
 
-		if actions, exists := opfActions[f.Name]; exists && len(actions) > 0 {
+		if actions, exists := plan.opfActions[f.Name]; exists && len(actions) > 0 {
 			navHref := ""
-			if plan, ok := navPlans[f.Name]; ok {
-				navHref = plan.Href
+			if nav, ok := plan.navPlans[f.Name]; ok {
+				navHref = nav.Href
 			}
 			data, err = r.repairOPF(data, actions, navHref)
 			if err != nil {
@@ -633,107 +668,119 @@ func (r *RepairServiceImpl) applyRepairs(ctx context.Context, repairCtx *repairC
 			return fmt.Errorf("failed to write file %s: %w", f.Name, err)
 		}
 
-		filesProcessed[f.Name] = true
+		plan.filesProcessed[f.Name] = true
 	}
 
-	if needsContainerFix && !filesProcessed[ContainerXMLPath] {
+	return nil
+}
+
+func (r *RepairServiceImpl) writeNavigation(repairCtx *repairContext, plan *archivePlan) error {
+	if plan.needsContainerFix && !plan.filesProcessed[ContainerXMLPath] {
 		if err := r.writeContainerXML(repairCtx.zipWriter); err != nil {
 			return err
 		}
-		repairCtx.applied = append(repairCtx.applied, actionsByType["create_container_xml"]...)
-		filesProcessed[ContainerXMLPath] = true
+		repairCtx.applied = append(repairCtx.applied, plan.actionsByType["create_container_xml"]...)
+		plan.filesProcessed[ContainerXMLPath] = true
 	}
 
-	for _, plan := range navPlans {
-		if plan.Exists || filesProcessed[plan.Path] {
+	for _, nav := range plan.navPlans {
+		if nav.Exists || plan.filesProcessed[nav.Path] {
 			continue
 		}
-		if err := r.writeNavDocument(repairCtx.zipWriter, plan.Path); err != nil {
+		if err := r.writeNavDocument(repairCtx.zipWriter, nav.Path); err != nil {
 			return err
 		}
-		filesProcessed[plan.Path] = true
+		plan.filesProcessed[nav.Path] = true
 	}
 
-	for navPath, action := range navRepairPlans {
+	for navPath, action := range plan.navRepairPlans {
 		if err := r.writeNavDocument(repairCtx.zipWriter, navPath); err != nil {
 			return err
 		}
-		filesProcessed[navPath] = true
+		plan.filesProcessed[navPath] = true
 		repairCtx.applied = append(repairCtx.applied, action)
 	}
 
-	for opfPath, action := range opfRebuildPlans {
-		if filesProcessed[opfPath] || zipHasFile(repairCtx.zipReader, opfPath) {
+	return nil
+}
+
+func (r *RepairServiceImpl) rebuildPackages(repairCtx *repairContext, plan *archivePlan) error {
+	for opfPath, action := range plan.opfRebuildPlans {
+		if plan.filesProcessed[opfPath] || zipHasFile(repairCtx.zipReader, opfPath) {
 			continue
 		}
 		contentHrefs := collectContentHrefs(repairCtx.zipReader, opfPath)
 		navHref := "nav.xhtml"
-		opfContent := r.buildAggressiveOPF(opfPath, contentHrefs, navHref)
+		opfContent := r.buildAggressiveOPF(contentHrefs, navHref)
 		if err := r.writeFile(repairCtx.zipWriter, opfPath, opfContent); err != nil {
 			return err
 		}
-		filesProcessed[opfPath] = true
+		plan.filesProcessed[opfPath] = true
 		repairCtx.applied = append(repairCtx.applied, action)
 
 		navPath := resolveNavPathFromHref(opfPath, navHref)
 		if err := r.writeFile(repairCtx.zipWriter, navPath, buildNavFromSpine(contentHrefs)); err != nil {
 			return err
 		}
-		filesProcessed[navPath] = true
+		plan.filesProcessed[navPath] = true
 	}
 
-	if !filesProcessed[ContainerXMLPath] && !zipHasFile(repairCtx.zipReader, ContainerXMLPath) {
+	return nil
+}
+
+func (r *RepairServiceImpl) writeMissingMembers(repairCtx *repairContext, plan *archivePlan) error {
+	if !plan.filesProcessed[ContainerXMLPath] && !zipHasFile(repairCtx.zipReader, ContainerXMLPath) {
 		if err := r.writeContainerXML(repairCtx.zipWriter); err != nil {
 			return err
 		}
-		filesProcessed[ContainerXMLPath] = true
+		plan.filesProcessed[ContainerXMLPath] = true
 	}
 
-	if !zipHasFile(repairCtx.zipReader, "OEBPS/content.opf") && !filesProcessed["OEBPS/content.opf"] {
-		opfContent := r.buildMinimalOPF("OEBPS/content.opf")
+	if !zipHasFile(repairCtx.zipReader, "OEBPS/content.opf") && !plan.filesProcessed["OEBPS/content.opf"] {
+		opfContent := r.buildMinimalOPF()
 		if err := r.writeFile(repairCtx.zipWriter, "OEBPS/content.opf", opfContent); err != nil {
 			return err
 		}
-		filesProcessed["OEBPS/content.opf"] = true
+		plan.filesProcessed["OEBPS/content.opf"] = true
 		for _, stubPath := range r.minimalContentPaths("OEBPS/content.opf") {
-			if filesProcessed[stubPath] || zipHasFile(repairCtx.zipReader, stubPath) {
+			if plan.filesProcessed[stubPath] || zipHasFile(repairCtx.zipReader, stubPath) {
 				continue
 			}
 			if strings.HasSuffix(strings.ToLower(stubPath), ".xhtml") {
 				if err := r.writeFile(repairCtx.zipWriter, stubPath, minimalXHTMLContent()); err != nil {
 					return err
 				}
-				filesProcessed[stubPath] = true
+				plan.filesProcessed[stubPath] = true
 			}
 		}
 	}
 
-	for opfPath, action := range opfCreatePlans {
-		if filesProcessed[opfPath] || zipHasFile(repairCtx.zipReader, opfPath) {
+	for opfPath, action := range plan.opfCreatePlans {
+		if plan.filesProcessed[opfPath] || zipHasFile(repairCtx.zipReader, opfPath) {
 			continue
 		}
-		opfContent := r.buildMinimalOPF(opfPath)
+		opfContent := r.buildMinimalOPF()
 		if err := r.writeFile(repairCtx.zipWriter, opfPath, opfContent); err != nil {
 			return err
 		}
-		filesProcessed[opfPath] = true
+		plan.filesProcessed[opfPath] = true
 		repairCtx.applied = append(repairCtx.applied, action)
 
 		for _, stubPath := range r.minimalContentPaths(opfPath) {
-			if filesProcessed[stubPath] || zipHasFile(repairCtx.zipReader, stubPath) {
+			if plan.filesProcessed[stubPath] || zipHasFile(repairCtx.zipReader, stubPath) {
 				continue
 			}
 			if strings.HasSuffix(strings.ToLower(stubPath), ".xhtml") {
 				if err := r.writeFile(repairCtx.zipWriter, stubPath, minimalXHTMLContent()); err != nil {
 					return err
 				}
-				filesProcessed[stubPath] = true
+				plan.filesProcessed[stubPath] = true
 			}
 		}
 	}
 
-	for xhtmlPath, action := range xhtmlCreatePlans {
-		if filesProcessed[xhtmlPath] || zipHasFile(repairCtx.zipReader, xhtmlPath) {
+	for xhtmlPath, action := range plan.xhtmlCreatePlans {
+		if plan.filesProcessed[xhtmlPath] || zipHasFile(repairCtx.zipReader, xhtmlPath) {
 			continue
 		}
 		if strings.EqualFold(path.Base(xhtmlPath), "nav.xhtml") {
@@ -745,7 +792,7 @@ func (r *RepairServiceImpl) applyRepairs(ctx context.Context, repairCtx *repairC
 				return err
 			}
 		}
-		filesProcessed[xhtmlPath] = true
+		plan.filesProcessed[xhtmlPath] = true
 		repairCtx.applied = append(repairCtx.applied, action)
 	}
 
@@ -1089,7 +1136,7 @@ func (r *RepairServiceImpl) writeFile(zipWriter *zip.Writer, filePath string, co
 	return nil
 }
 
-func (r *RepairServiceImpl) buildMinimalOPF(opfPath string) []byte {
+func (r *RepairServiceImpl) buildMinimalOPF() []byte {
 	contentHref := "content.xhtml"
 	navHref := "nav.xhtml"
 
@@ -1224,7 +1271,7 @@ func collectContentHrefs(zipReader *zip.Reader, opfPath string) []string {
 	return hrefs
 }
 
-func (r *RepairServiceImpl) buildAggressiveOPF(opfPath string, contentHrefs []string, navHref string) []byte {
+func (r *RepairServiceImpl) buildAggressiveOPF(contentHrefs []string, navHref string) []byte {
 	if navHref == "" {
 		navHref = "nav.xhtml"
 	}
@@ -1309,7 +1356,7 @@ func buildNavFromSpine(contentHrefs []string) []byte {
 	var list strings.Builder
 	for i, href := range contentHrefs {
 		title := fmt.Sprintf("Section %d", i+1)
-		list.WriteString(fmt.Sprintf("        <li><a href=\"%s\">%s</a></li>\n", href, title))
+		fmt.Fprintf(&list, "        <li><a href=\"%s\">%s</a></li>\n", href, title)
 	}
 
 	if list.Len() == 0 {

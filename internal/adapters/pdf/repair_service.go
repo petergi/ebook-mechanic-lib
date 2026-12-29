@@ -473,11 +473,11 @@ func (r *RepairServiceImpl) fixCatalogPages(repairCtx *repairContext) error {
 
 	var xref strings.Builder
 	xref.WriteString("xref\n")
-	xref.WriteString(fmt.Sprintf("0 %d\n", maxObj+1))
+	fmt.Fprintf(&xref, "0 %d\n", maxObj+1)
 	xref.WriteString("0000000000 65535 f \n")
 	for i := 1; i <= maxObj; i++ {
 		if off, ok := offsets[i]; ok {
-			xref.WriteString(fmt.Sprintf("%010d 00000 n \n", off))
+			fmt.Fprintf(&xref, "%010d 00000 n \n", off)
 		} else {
 			xref.WriteString("0000000000 00000 f \n")
 		}
