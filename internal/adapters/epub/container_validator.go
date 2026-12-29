@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"encoding/xml"
 	"fmt"
+	"github.com/petergi/ebook-mechanic-lib/internal/bookio"
 	"io"
 	"os"
 	"strings"
@@ -100,6 +101,9 @@ func (v *ContainerValidator) Validate(reader io.ReaderAt, size int64) (*Validati
 		return result, nil //nolint:nilerr
 	}
 
+	if err := bookio.CheckZIP(zipReader); err != nil {
+		return nil, err
+	}
 	if err := v.validateMimetype(zipReader, result); err != nil {
 		return nil, err
 	}

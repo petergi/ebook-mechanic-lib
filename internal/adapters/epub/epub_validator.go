@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"github.com/petergi/ebook-mechanic-lib/internal/bookio"
 	"io"
 	"os"
 	"path"
@@ -41,7 +42,10 @@ func NewEPUBValidator() ports.EPUBValidator {
 }
 
 // ValidateFile validates an EPUB file from disk.
-func (v *validatorImpl) ValidateFile(_ context.Context, filePath string) (*domain.ValidationReport, error) {
+func (v *validatorImpl) ValidateFile(ctx context.Context, filePath string) (*domain.ValidationReport, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	startTime := time.Now()
 
 	file, err := os.Open(filePath) //nolint:gosec
@@ -57,7 +61,7 @@ func (v *validatorImpl) ValidateFile(_ context.Context, filePath string) (*domai
 		return nil, fmt.Errorf("failed to stat EPUB file: %w", err)
 	}
 
-	report, err := v.validateEPUB(file, fileInfo.Size(), filePath)
+	report, err := v.validateEPUB(ctx, file, fileInfo.Size(), filePath)
 	if err != nil {
 		return nil, err
 	}
@@ -67,16 +71,16 @@ func (v *validatorImpl) ValidateFile(_ context.Context, filePath string) (*domai
 }
 
 // ValidateReader validates EPUB data from a reader.
-func (v *validatorImpl) ValidateReader(_ context.Context, reader io.Reader, _ int64) (*domain.ValidationReport, error) {
+func (v *validatorImpl) ValidateReader(ctx context.Context, reader io.Reader, _ int64) (*domain.ValidationReport, error) {
 	startTime := time.Now()
 
-	data, err := io.ReadAll(reader)
+	data, err := bookio.Read(ctx, reader, bookio.MaxBook)
 	if err != nil {
 		return nil, fmt.Errorf("failed to read EPUB data: %w", err)
 	}
 
 	readerAt := bytes.NewReader(data)
-	report, err := v.validateEPUB(readerAt, int64(len(data)), "")
+	report, err := v.validateEPUB(ctx, readerAt, int64(len(data)), "")
 	if err != nil {
 		return nil, err
 	}
@@ -171,7 +175,7 @@ func (v *validatorImpl) ValidateMetadata(_ context.Context, filePath string) (*d
 }
 
 // ValidateContent validates content documents referenced by the OPF.
-func (v *validatorImpl) ValidateContent(_ context.Context, filePath string) (*domain.ValidationReport, error) {
+func (v *validatorImpl) ValidateContent(ctx context.Context, filePath string) (*domain.ValidationReport, error) {
 	startTime := time.Now()
 
 	file, err := os.Open(filePath) //nolint:gosec
@@ -187,7 +191,7 @@ func (v *validatorImpl) ValidateContent(_ context.Context, filePath string) (*do
 		return nil, fmt.Errorf("failed to stat EPUB file: %w", err)
 	}
 
-	report, err := v.validateEPUB(file, fileInfo.Size(), filePath)
+	report, err := v.validateEPUB(ctx, file, fileInfo.Size(), filePath)
 	if err != nil {
 		return nil, err
 	}
@@ -196,7 +200,13 @@ func (v *validatorImpl) ValidateContent(_ context.Context, filePath string) (*do
 	return report, nil
 }
 
-func (v *validatorImpl) validateEPUB(reader io.ReaderAt, size int64, filePath string) (*domain.ValidationReport, error) {
+func (v *validatorImpl) validateEPUB(ctx context.Context, reader io.ReaderAt, size int64, filePath string) (*domain.ValidationReport, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if size > bookio.MaxBook {
+		return nil, fmt.Errorf("EPUB exceeds size limit")
+	}
 	report := v.createReport(filePath)
 
 	containerResult, err := v.containerValidator.Validate(reader, size)
@@ -239,13 +249,16 @@ func (v *validatorImpl) validateEPUB(reader io.ReaderAt, size int64, filePath st
 	}
 
 	opfDir := path.Dir(opfPath)
-	v.validateManifestItems(zipReader, opfResult.Package, opfDir, report)
+	v.validateManifestItems(ctx, zipReader, opfResult.Package, opfDir, report)
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 
 	report.IsValid = len(report.Errors) == 0
 	return report, nil
 }
 
-func (v *validatorImpl) validateManifestItems(zipReader *zip.Reader, pkg *Package, opfDir string, report *domain.ValidationReport) {
+func (v *validatorImpl) validateManifestItems(ctx context.Context, zipReader *zip.Reader, pkg *Package, opfDir string, report *domain.ValidationReport) {
 	fileMap := make(map[string]*zip.File)
 	for _, f := range zipReader.File {
 		fileMap[f.Name] = f
@@ -253,6 +266,9 @@ func (v *validatorImpl) validateManifestItems(zipReader *zip.Reader, pkg *Packag
 
 	var navPath string
 	for _, item := range pkg.Manifest.Items {
+		if ctx.Err() != nil {
+			return
+		}
 		if strings.Contains(item.Properties, "nav") {
 			navPath = item.Href
 			break
@@ -284,6 +300,9 @@ func (v *validatorImpl) validateManifestItems(zipReader *zip.Reader, pkg *Packag
 	}
 
 	for _, item := range pkg.Manifest.Items {
+		if ctx.Err() != nil {
+			return
+		}
 		if !v.isContentDocument(item.MediaType) {
 			continue
 		}

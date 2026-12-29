@@ -654,9 +654,18 @@ type RepairPreview struct {
 }
 ```
 
+### Safe repair output
+
+The path-based repair API requires a new destination. It refuses to replace an
+existing file. For staged repairs, use `RepairOptions.RepairTo` with a reviewed
+preview, a read-only snapshot and a private output handle. The caller owns both
+handles and must check output sync, close and validation before publishing.
+The input limit is 256 MiB. EPUB entries may expand to 64 MiB each and 512 MiB
+in total. Cancellation is cooperative between reads and repair phases.
+
 ## CLI Usage
 
-The CLI lives under `cmd/` and exposes validation, repair, and batch operations.
+This library includes its own `ebm-cli` under `cmd/`. Its options differ from those of the separate ebook-mechanic-cli project and its `ebm` executable.
 
 ```bash
 # Validate a single file

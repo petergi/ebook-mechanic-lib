@@ -2,8 +2,11 @@ package ebmlib
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"github.com/petergi/ebook-mechanic-lib/internal/bookio"
 	"io"
+	"os"
 
 	"github.com/petergi/ebook-mechanic-lib/internal/adapters/epub"
 	"github.com/petergi/ebook-mechanic-lib/internal/adapters/pdf"
@@ -149,10 +152,24 @@ func ValidatePDF(filePath string) (*ValidationReport, error) {
 //	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 //	defer cancel()
 //	report, err := ebmlib.ValidatePDFWithContext(ctx, "document.pdf")
-func ValidatePDFWithContext(_ context.Context, filePath string) (*ValidationReport, error) {
-	validator := pdf.NewStructureValidator()
-	result, err := validator.ValidateFile(filePath)
+func ValidatePDFWithContext(ctx context.Context, filePath string) (*ValidationReport, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	f, err := os.Open(filePath) // #nosec G304 -- this API reads the path explicitly selected by the caller.
 	if err != nil {
+		return nil, err
+	}
+	data, err := bookio.Read(ctx, f, bookio.MaxBook)
+	err = errors.Join(err, f.Close())
+	if err != nil {
+		return nil, err
+	}
+	result, err := pdf.NewStructureValidator().ValidateBytes(data)
+	if err != nil {
+		return nil, err
+	}
+	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	return convertPDFValidationResult(filePath, result), nil
@@ -172,10 +189,17 @@ func ValidatePDFReader(reader io.Reader) (*ValidationReport, error) {
 
 // ValidatePDFReaderWithContext validates a PDF from an io.Reader with context support.
 // Combines the benefits of ValidatePDFReader and context-aware operations.
-func ValidatePDFReaderWithContext(_ context.Context, reader io.Reader) (*ValidationReport, error) {
+func ValidatePDFReaderWithContext(ctx context.Context, reader io.Reader) (*ValidationReport, error) {
 	validator := pdf.NewStructureValidator()
-	result, err := validator.ValidateReader(reader)
+	data, err := bookio.Read(ctx, reader, bookio.MaxBook)
 	if err != nil {
+		return nil, err
+	}
+	result, err := validator.ValidateBytes(data)
+	if err != nil {
+		return nil, err
+	}
+	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	return convertPDFValidationResult("", result), nil

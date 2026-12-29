@@ -5,7 +5,9 @@ import (
 	"bytes"
 	"context"
 	"encoding/xml"
+	"errors"
 	"fmt"
+	"github.com/petergi/ebook-mechanic-lib/internal/bookio"
 	"io"
 	"os"
 	"path"
@@ -90,68 +92,29 @@ func (r *RepairServiceImpl) Apply(ctx context.Context, filePath string, preview 
 
 // ApplyWithBackup applies repairs and writes the repaired EPUB to backupPath.
 func (r *RepairServiceImpl) ApplyWithBackup(ctx context.Context, filePath string, preview *ports.RepairPreview, backupPath string) (*ports.RepairResult, error) {
-	result := &ports.RepairResult{
-		Success:        false,
-		ActionsApplied: make([]ports.RepairAction, 0),
-		BackupPath:     backupPath,
-	}
+	return bookio.Apply(ctx, filePath, backupPath, preview, RepairTo)
+}
 
-	if preview == nil || len(preview.Actions) == 0 {
-		result.Error = fmt.Errorf("no repair actions to apply")
-		return result, nil
+// RepairTo writes a candidate and leaves the supplied handles open.
+func RepairTo(ctx context.Context, src io.ReaderAt, size int64, p *ports.RepairPreview, dst io.Writer) (*ports.RepairResult, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
-
-	file, err := os.Open(filePath) //nolint:gosec
+	r := NewRepairService().(*RepairServiceImpl)
+	z, err := zip.NewReader(src, size)
 	if err != nil {
-		result.Error = fmt.Errorf("failed to open EPUB: %w", err)
-		return result, nil
+		return nil, err
 	}
-	defer func() {
-		_ = file.Close()
-	}()
-
-	fileInfo, err := file.Stat()
-	if err != nil {
-		result.Error = fmt.Errorf("failed to stat EPUB: %w", err)
-		return result, nil
+	if err := bookio.CheckZIP(z); err != nil {
+		return nil, err
 	}
-
-	zipReader, err := zip.NewReader(file, fileInfo.Size())
-	if err != nil {
-		result.Error = fmt.Errorf("failed to read EPUB as ZIP: %w", err)
-		return result, nil
+	writer := zip.NewWriter(dst)
+	work := &repairContext{actions: p.Actions, zipReader: z, zipWriter: writer}
+	applyErr := r.applyRepairs(ctx, work)
+	if err := errors.Join(applyErr, writer.Close(), ctx.Err()); err != nil {
+		return nil, fmt.Errorf("write EPUB: %w", err)
 	}
-
-	outputFile, err := os.Create(backupPath) //nolint:gosec
-	if err != nil {
-		result.Error = fmt.Errorf("failed to create output file: %w", err)
-		return result, nil
-	}
-	defer func() {
-		_ = outputFile.Close()
-	}()
-
-	zipWriter := zip.NewWriter(outputFile)
-	defer func() {
-		_ = zipWriter.Close()
-	}()
-
-	repairContext := &repairContext{
-		actions:   preview.Actions,
-		zipReader: zipReader,
-		zipWriter: zipWriter,
-		applied:   make([]ports.RepairAction, 0),
-	}
-
-	if err := r.applyRepairs(ctx, repairContext); err != nil {
-		result.Error = fmt.Errorf("repair failed: %w", err)
-		return result, nil
-	}
-
-	result.Success = true
-	result.ActionsApplied = repairContext.applied
-
-	return result, nil
+	return &ports.RepairResult{Success: len(work.applied) > 0, ActionsApplied: work.applied}, nil
 }
 
 // CanRepair reports whether a validation error can be repaired automatically.
@@ -511,9 +474,12 @@ type repairContext struct {
 	applied   []ports.RepairAction
 }
 
-func (r *RepairServiceImpl) applyRepairs(_ context.Context, repairCtx *repairContext) error {
+func (r *RepairServiceImpl) applyRepairs(ctx context.Context, repairCtx *repairContext) error {
 	actionsByType := make(map[string][]ports.RepairAction)
 	for _, action := range repairCtx.actions {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		if action.Automated {
 			actionsByType[action.Type] = append(actionsByType[action.Type], action)
 		}
@@ -601,6 +567,9 @@ func (r *RepairServiceImpl) applyRepairs(_ context.Context, repairCtx *repairCon
 	}
 
 	for _, f := range repairCtx.zipReader.File {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		if filesProcessed[f.Name] {
 			continue
 		}
@@ -623,11 +592,8 @@ func (r *RepairServiceImpl) applyRepairs(_ context.Context, repairCtx *repairCon
 		if err != nil {
 			return fmt.Errorf("failed to open file %s: %w", f.Name, err)
 		}
-		defer func() {
-			_ = rc.Close()
-		}()
-
-		data, err := io.ReadAll(rc)
+		data, readErr := bookio.Read(ctx, rc, bookio.MaxEntry)
+		err = errors.Join(readErr, rc.Close())
 		if err != nil {
 			return fmt.Errorf("failed to read file %s: %w", f.Name, err)
 		}

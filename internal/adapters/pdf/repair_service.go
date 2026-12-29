@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"github.com/petergi/ebook-mechanic-lib/internal/bookio"
 	"io"
 	"os"
 	"path/filepath"
@@ -73,43 +74,38 @@ func (r *RepairServiceImpl) Apply(ctx context.Context, filePath string, preview 
 
 // ApplyWithBackup applies repairs and writes the repaired PDF to backupPath.
 func (r *RepairServiceImpl) ApplyWithBackup(ctx context.Context, filePath string, preview *ports.RepairPreview, backupPath string) (*ports.RepairResult, error) {
-	result := &ports.RepairResult{
-		Success:        false,
-		ActionsApplied: make([]ports.RepairAction, 0),
-		BackupPath:     backupPath,
-	}
+	return bookio.Apply(ctx, filePath, backupPath, preview, RepairTo)
+}
 
-	if preview == nil || len(preview.Actions) == 0 {
-		result.Error = fmt.Errorf("no repair actions to apply")
-		return result, nil
+// RepairTo writes a candidate and leaves the supplied handles open.
+func RepairTo(ctx context.Context, src io.ReaderAt, size int64, p *ports.RepairPreview, dst io.Writer) (*ports.RepairResult, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
-
-	data, err := os.ReadFile(filePath) //nolint:gosec
+	r := NewRepairService().(*RepairServiceImpl)
+	data, err := bookio.Read(ctx, io.NewSectionReader(src, 0, size), bookio.MaxBook)
 	if err != nil {
-		result.Error = fmt.Errorf("failed to read PDF: %w", err)
-		return result, nil
+		return nil, err
 	}
-
-	repairContext := &repairContext{
-		actions: preview.Actions,
-		data:    data,
-		applied: make([]ports.RepairAction, 0),
+	if int64(len(data)) != size {
+		return nil, io.ErrUnexpectedEOF
 	}
-
-	if err := r.applyRepairs(ctx, repairContext); err != nil {
-		result.Error = fmt.Errorf("repair failed: %w", err)
-		return result, nil
+	work := &repairContext{actions: p.Actions, data: data}
+	if err := r.applyRepairs(ctx, work); err != nil {
+		return nil, err
 	}
-
-	if err := os.WriteFile(backupPath, repairContext.data, 0600); err != nil {
-		result.Error = fmt.Errorf("failed to write repaired file: %w", err)
-		return result, nil
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
-
-	result.Success = true
-	result.ActionsApplied = repairContext.applied
-
-	return result, nil
+	if n, err := dst.Write(work.data); err != nil {
+		return nil, err
+	} else if n != len(work.data) {
+		return nil, io.ErrShortWrite
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return &ports.RepairResult{Success: len(work.applied) > 0, ActionsApplied: work.applied}, nil
 }
 
 // CanRepair reports whether a validation error is repairable.
@@ -292,9 +288,12 @@ type repairContext struct {
 	applied []ports.RepairAction
 }
 
-func (r *RepairServiceImpl) applyRepairs(_ context.Context, repairCtx *repairContext) error {
+func (r *RepairServiceImpl) applyRepairs(ctx context.Context, repairCtx *repairContext) error {
 	actionsByType := make(map[string][]ports.RepairAction)
 	for _, action := range repairCtx.actions {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		if action.Automated {
 			actionsByType[action.Type] = append(actionsByType[action.Type], action)
 		}
