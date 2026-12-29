@@ -144,13 +144,8 @@ coverage: generate-fixtures ## Generate test coverage report
 .PHONY: lint
 lint: ## Run linter on the codebase
 	@echo "$(BOLD)$(MAGENTA)Running linter...$(RESET)"
-	@if command -v $(GOLINT) > /dev/null 2>&1; then \
-		$(GOLINT) run ./...; \
-		echo "$(BOLD)$(MAGENTA)✓ Linting complete$(RESET)"; \
-	else \
-		echo "$(BOLD)$(RED)✗ golangci-lint not installed. Install with: curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/master/install.sh | sh -s -- -b $$(go env GOPATH)/bin$(RESET)"; \
-		exit 1; \
-	fi
+	$(GOLINT) run ./...
+	@echo "$(BOLD)$(MAGENTA)✓ Linting complete$(RESET)"
 
 .PHONY: fmt
 fmt: ## Format code with go fmt
