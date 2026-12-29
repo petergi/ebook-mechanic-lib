@@ -1,11 +1,11 @@
 module github.com/petergi/ebook-mechanic-lib
 
-go 1.21
+go 1.26.0
 
 require (
 	github.com/spf13/cobra v1.8.1
 	github.com/unidoc/unipdf/v3 v3.51.0
-	golang.org/x/net v0.19.0
+	golang.org/x/net v0.62.0
 )
 
 require (

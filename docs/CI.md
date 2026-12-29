@@ -6,19 +6,22 @@ automation and coverage policies.
 
 | Target of push or pull request | Workflow | Checks |
 | --- | --- | --- |
-| `master` | `.github/workflows/master.yml` | Go 1.27.x, module verification, build, generated fixtures, race tests, lint, vet and local documentation links |
-| `main` or `develop` | [ci.yml](../.github/workflows/ci.yml) | Go 1.21 build, lint, race tests, aggregate coverage, Docker image build and benchmark jobs |
+| `master` | [master.yml](../.github/workflows/master.yml) | Go 1.26.x and 1.27.x both verify modules, generate fixtures, build, run vet and race tests, and check local documentation links. Only 1.27.x runs govulncheck and lint. |
+| `main` or `develop` | [ci.yml](../.github/workflows/ci.yml) | Go 1.26.x for build, lint, race tests, aggregate coverage and benchmark jobs. A separate job builds the Docker image. |
 
-On `master`, the golangci-lint action uses v2.16.0 and verifies the
-configuration schema before checking Go code. Use [the local lint
-target](TESTING.md) to reproduce both checks.
+On `master`, the Go 1.27.x job runs govulncheck v1.9.0 to look for calls to
+functions with known vulnerabilities. It also runs golangci-lint v2.16.0,
+which verifies the configuration schema before checking Go code. The
+[local lint target](TESTING.md) covers the schema and code checks. Run the
+vulnerability scan separately.
 
 The master checks do not enforce the other workflow's aggregate threshold.
 In `ci.yml` the test job requires at least 80% total statement coverage.
 It uploads a profile. This is a configured threshold, independent of the
 actual result for a given revision. The legacy test job runs Go tests directly.
 Confirm fixture availability when comparing it with the local Make target.
-The image build sets push to false.
+The [Dockerfile](../Dockerfile) uses a Go 1.26 Alpine builder. The image
+build sets push to false.
 
 ## Performance checks
 

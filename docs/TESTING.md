@@ -1,7 +1,7 @@
 # Testing the library
 
-Use a disposable checkout, Go, Make, Python 3, golangci-lint v2 and a toolchain
-that supports the Go race detector. Run from the module root.
+Use a disposable checkout, Go 1.26.0 or later, Make, Python 3, golangci-lint v2
+and a toolchain that supports the Go race detector. Run from the module root.
 
 ~~~sh
 make test
@@ -14,7 +14,9 @@ The test target generates fixtures when the minimal book for a format is
 missing. It then runs all Go packages with the race detector and a five-minute
 timeout. The documentation check resolves relative Markdown links.
 
-Use golangci-lint v2.16.0 to match the `master` workflow. The lint target
+The [master workflow](CI.md) builds and tests with Go 1.26.x and 1.27.x.
+Only its Go 1.27.x job runs govulncheck v1.9.0 and golangci-lint v2.16.0.
+The vulnerability scan is separate from the local lint target. The lint target
 runs `golangci-lint config verify` to check `.golangci.yml` against its
 schema before running `golangci-lint run ./...`. Either step can fail the
 target. Running the linter alone skips the separate schema check.

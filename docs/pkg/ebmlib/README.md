@@ -1,5 +1,8 @@
 # Public Go API
 
+Starting with v0.5.0, the library requires Go 1.26.0 or later. Update the
+toolchain and the Go version in your consuming module if needed.
+
 Import `github.com/petergi/ebook-mechanic-lib/pkg/ebmlib`. Only the public
 package is intended for consumers outside this Go module. The
 [executable validation example](../../../examples/basic_validation/main.go)

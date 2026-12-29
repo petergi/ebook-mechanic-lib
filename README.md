@@ -15,8 +15,13 @@ on it. A passing structural check cannot establish that all content survived.
 
 ## Try the library and bundled command
 
-Use a disposable checkout. The module declares Go 1.21. These examples run
-from the repository root and use locally generated fixtures.
+Use **Go 1.26.0 or later**. If you build the library or the bundled command
+with an older toolchain, update it before upgrading to v0.5.0. The
+[Docker builder](Dockerfile) uses Go 1.26 on Alpine. The EPUB validators use
+the HTML parser from `golang.org/x/net` v0.62.0.
+
+Run these examples from the root of a disposable checkout with locally
+generated fixtures.
 
 ~~~sh
 make generate-fixtures

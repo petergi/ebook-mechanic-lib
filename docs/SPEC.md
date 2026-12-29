@@ -1,6 +1,6 @@
 # Implemented validation scope
 
-The Go module declares Go 1.21. Its public API checks EPUB and PDF structures,
+The module requires Go 1.26.0 or later. Its public API checks EPUB and PDF structures,
 plans automated repairs and writes candidates. The [EPUB requirements](specs/ebm-lib-EPUB-SPEC.md)
 and [PDF requirements](specs/ebm-lib-PDF-SPEC.md) record design goals. They
 do not establish certification or complete coverage of those standards.

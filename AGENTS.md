@@ -12,6 +12,7 @@
   commands on generated data in an isolated copy.
 
 ## Build, Test, and Development Commands
+- Use Go 1.26.0 or later. The default branch tests Go 1.26.x and 1.27.x, with lint and vulnerability checks on Go 1.27.x.
 - `make install` downloads and tidies Go module dependencies.
 - `make build` builds binaries into `build/`.
 - The bundled command is `ebm-cli`. The separate ebook-mechanic-cli project builds `ebm`.

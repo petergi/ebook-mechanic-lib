@@ -21,7 +21,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version: '1.21'
+          go-version: '1.26.x'
           cache: true
 
       - name: Download dependencies
@@ -43,13 +43,13 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version: '1.21'
+          go-version: '1.26.x'
           cache: true
 
       - name: Run golangci-lint
-        uses: golangci/golangci-lint-action@v4
+        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
         with:
-          version: latest
+          version: v2.16.0
           args: --timeout=5m
 
   test:
@@ -62,7 +62,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version: '1.21'
+          go-version: '1.26.x'
           cache: true
 
       - name: Download dependencies
@@ -125,7 +125,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version: '1.21'
+          go-version: '1.26.x'
           cache: true
 
       - name: Download dependencies
@@ -152,7 +152,7 @@ jobs:
         if: steps.cache-benchmark.outputs.cache-hit == 'true'
         run: |
           chmod +x scripts/benchmark-compare.sh
-          ./scripts/benchmark-compare.sh benchmarks-baseline.txt benchmarks-new.txt || echo "BENCHMARK_REGRESSION=true" >> $GITHUB_ENV
+          ./scripts/benchmark-compare.sh benchmarks-baseline.txt benchmarks-new.txt || echo "BENCHMARK_REGRESSION=true" >> "$GITHUB_ENV"
 
       - name: Create baseline if missing
         if: steps.cache-benchmark.outputs.cache-hit != 'true'

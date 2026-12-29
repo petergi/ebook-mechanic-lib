@@ -2,6 +2,10 @@
 
 ## Current implementation
 
+The [module](../go.mod) requires Go 1.26.0 or later. EPUB content,
+navigation and accessibility checks use `golang.org/x/net/html` from
+`golang.org/x/net` v0.62.0. See [CI](CI.md) for the tested toolchains.
+
 The [public Go package](pkg/ebmlib/README.md) exposes validation, preview,
 candidate writing and reporting. It connects domain types and ports to the
 EPUB, PDF and reporter adapters. The [book I/O helpers](../internal/bookio)
@@ -16,12 +20,13 @@ different flags and safeguards from the separate `ebm` application.
 
 ## Original design record
 
-The diagrams, interface sketches and file inventory below reflect the original
-design. Use the current package sources and [test inventory](TEST_SUITE.md)
-when implementing changes.
+The diagrams, interface sketches, toolchain versions and file inventory
+below reflect the original design. Use the current package sources and
+[test inventory](TEST_SUITE.md) when implementing changes.
 
 **Style:** Hexagonal Architecture (Ports & Adapters)  
-**Language:** Go 1.21+  
+**Original toolchain requirement** Go 1.21+
+
 **Last Updated:** December 2025  
 **Status:** Implementation Complete
 
@@ -782,7 +787,7 @@ Batch summary + exit code
 ## Technology Stack
 
 ### Core Language
-- **Go 1.21+**
+- **Go 1.21+ in the original design**. See [current requirements](../README.md).
   - Chosen for: Performance, concurrency, standard library
   - Compilation target: Native binaries for multiple platforms
   - CGO: Disabled for maximum portability
