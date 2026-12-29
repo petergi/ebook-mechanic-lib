@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"path/filepath"
 
 	"github.com/petergi/ebook-mechanic-lib/pkg/ebmlib"
 )
@@ -16,17 +17,17 @@ func main() {
 	}
 
 	filePath := os.Args[1]
-	fileExt := filePath[len(filePath)-4:]
+	fileExt := filepath.Ext(filePath)
 
 	fmt.Printf("=== Repairing %s ===\n\n", filePath)
 
 	switch fileExt {
-	case "epub":
+	case ".epub":
 		repairEPUB(filePath)
 	case ".pdf":
 		repairPDF(filePath)
 	default:
-		log.Fatalf("Unsupported file type: %s (expected .epub or .pdf)", fileExt)
+		log.Fatal("Unsupported file type (expected .epub or .pdf)")
 	}
 }
 

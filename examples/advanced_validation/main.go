@@ -4,6 +4,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"io/fs"
 	"log"
 	"os"
 	"path/filepath"
@@ -234,18 +235,22 @@ func validateFile(filePath string) (*ebmlib.ValidationReport, error) {
 func findEbookFiles(directory string) ([]string, error) {
 	var files []string
 
-	err := filepath.Walk(directory, func(path string, info os.FileInfo, err error) error {
+	directory, err := filepath.EvalSymlinks(directory)
+	if err != nil {
+		return nil, err
+	}
+	err = fs.WalkDir(os.DirFS(directory), ".", func(path string, info fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
 
-		if info.IsDir() {
+		if !info.Type().IsRegular() {
 			return nil
 		}
 
 		ext := filepath.Ext(path)
 		if ext == ".epub" || ext == ".pdf" {
-			files = append(files, path)
+			files = append(files, filepath.Join(directory, filepath.FromSlash(path)))
 		}
 
 		return nil

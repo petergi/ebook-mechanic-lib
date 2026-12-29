@@ -2,6 +2,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -54,7 +55,7 @@ func step1Validate(filePath string) {
 	case ".pdf":
 		report, err = ebmlib.ValidatePDF(filePath)
 	default:
-		log.Fatalf("Unsupported file type: %s", ext)
+		log.Fatal("Unsupported file type (expected .epub or .pdf)")
 	}
 
 	if err != nil {
@@ -274,11 +275,6 @@ func step5ValidateRepaired(filePath string) {
 
 	repairedPath := getRepairedPath(filePath)
 
-	if _, err := os.Stat(repairedPath); os.IsNotExist(err) {
-		fmt.Println("Repaired file not found, skipping validation")
-		return
-	}
-
 	var report *ebmlib.ValidationReport
 	var err error
 
@@ -290,6 +286,10 @@ func step5ValidateRepaired(filePath string) {
 		report, err = ebmlib.ValidatePDF(repairedPath)
 	}
 
+	if errors.Is(err, os.ErrNotExist) {
+		fmt.Println("Repaired file not found, skipping validation")
+		return
+	}
 	if err != nil {
 		log.Printf("Validation of repaired file failed: %v\n", err)
 		return
