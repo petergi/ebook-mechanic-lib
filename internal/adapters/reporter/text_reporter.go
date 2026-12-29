@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"os"
 	"strings"
 
 	"github.com/petergi/ebook-mechanic-lib/internal/domain"
@@ -66,18 +65,18 @@ func (r *TextReporter) Format(_ context.Context, report *domain.ValidationReport
 		statusText = "INVALID"
 		statusColor = colors.Error
 	}
-	sb.WriteString(fmt.Sprintf("Status:          %s\n", colors.Colorize(statusText, statusColor)))
-	sb.WriteString(fmt.Sprintf("File Type:       %s\n", report.FileType))
-	sb.WriteString(fmt.Sprintf("Validation Time: %s\n", report.ValidationTime.Format("2006-01-02 15:04:05")))
-	sb.WriteString(fmt.Sprintf("Duration:        %s\n\n", report.Duration))
+	fmt.Fprintf(&sb, "Status:          %s\n", colors.Colorize(statusText, statusColor))
+	fmt.Fprintf(&sb, "File Type:       %s\n", report.FileType)
+	fmt.Fprintf(&sb, "Validation Time: %s\n", report.ValidationTime.Format("2006-01-02 15:04:05"))
+	fmt.Fprintf(&sb, "Duration:        %s\n\n", report.Duration)
 
 	sb.WriteString(colors.ColorizeHeader("SUMMARY\n"))
 	sb.WriteString(strings.Repeat("─", 63) + "\n")
 	totalIssues := len(errors) + len(warnings) + len(info)
-	sb.WriteString(fmt.Sprintf("Total Issues:    %d\n", totalIssues))
-	sb.WriteString(fmt.Sprintf("Errors:          %s\n", colors.ColorizeError(fmt.Sprintf("%d", len(errors)))))
-	sb.WriteString(fmt.Sprintf("Warnings:        %s\n", colors.ColorizeWarning(fmt.Sprintf("%d", len(warnings)))))
-	sb.WriteString(fmt.Sprintf("Info:            %s\n\n", colors.ColorizeInfo(fmt.Sprintf("%d", len(info)))))
+	fmt.Fprintf(&sb, "Total Issues:    %d\n", totalIssues)
+	fmt.Fprintf(&sb, "Errors:          %s\n", colors.ColorizeError(fmt.Sprintf("%d", len(errors))))
+	fmt.Fprintf(&sb, "Warnings:        %s\n", colors.ColorizeWarning(fmt.Sprintf("%d", len(warnings))))
+	fmt.Fprintf(&sb, "Info:            %s\n\n", colors.ColorizeInfo(fmt.Sprintf("%d", len(info))))
 
 	if len(errors) > 0 {
 		sb.WriteString(colors.ColorizeError("ERRORS\n"))
@@ -104,7 +103,7 @@ func (r *TextReporter) Format(_ context.Context, report *domain.ValidationReport
 		sb.WriteString(colors.ColorizeHeader("METADATA\n"))
 		sb.WriteString(strings.Repeat("─", 63) + "\n")
 		for key, value := range report.Metadata {
-			sb.WriteString(fmt.Sprintf("%s: %v\n", key, value))
+			fmt.Fprintf(&sb, "%s: %v\n", key, value)
 		}
 		sb.WriteString("\n")
 	}
@@ -127,15 +126,7 @@ func (r *TextReporter) Write(ctx context.Context, report *domain.ValidationRepor
 
 // WriteToFile writes a text report to a file.
 func (r *TextReporter) WriteToFile(ctx context.Context, report *domain.ValidationReport, filePath string, options *ports.ReportOptions) error {
-	file, err := os.Create(filePath) //nolint:gosec
-	if err != nil {
-		return fmt.Errorf("failed to create file: %w", err)
-	}
-	defer func() {
-		_ = file.Close()
-	}()
-
-	return r.Write(ctx, report, file, options)
+	return writeNew(filePath, func(w io.Writer) error { return r.Write(ctx, report, w, options) })
 }
 
 // FormatMultiple renders multiple reports as text.
@@ -165,13 +156,13 @@ func (r *TextReporter) FormatMultiple(ctx context.Context, reports []*domain.Val
 	sb.WriteString(colors.ColorizeHeader("  VALIDATION SUMMARY\n"))
 	sb.WriteString(colors.ColorizeHeader("═══════════════════════════════════════════════════════════════\n\n"))
 
-	sb.WriteString(fmt.Sprintf("Total Files:     %d\n", len(reports)))
-	sb.WriteString(fmt.Sprintf("Valid Files:     %s\n", colors.ColorizeSuccess(fmt.Sprintf("%d", validFiles))))
-	sb.WriteString(fmt.Sprintf("Invalid Files:   %s\n", colors.ColorizeError(fmt.Sprintf("%d", invalidFiles))))
-	sb.WriteString(fmt.Sprintf("Total Issues:    %d\n", totalErrors+totalWarnings+totalInfo))
-	sb.WriteString(fmt.Sprintf("Errors:          %s\n", colors.ColorizeError(fmt.Sprintf("%d", totalErrors))))
-	sb.WriteString(fmt.Sprintf("Warnings:        %s\n", colors.ColorizeWarning(fmt.Sprintf("%d", totalWarnings))))
-	sb.WriteString(fmt.Sprintf("Info:            %s\n\n", colors.ColorizeInfo(fmt.Sprintf("%d", totalInfo))))
+	fmt.Fprintf(&sb, "Total Files:     %d\n", len(reports))
+	fmt.Fprintf(&sb, "Valid Files:     %s\n", colors.ColorizeSuccess(fmt.Sprintf("%d", validFiles)))
+	fmt.Fprintf(&sb, "Invalid Files:   %s\n", colors.ColorizeError(fmt.Sprintf("%d", invalidFiles)))
+	fmt.Fprintf(&sb, "Total Issues:    %d\n", totalErrors+totalWarnings+totalInfo)
+	fmt.Fprintf(&sb, "Errors:          %s\n", colors.ColorizeError(fmt.Sprintf("%d", totalErrors)))
+	fmt.Fprintf(&sb, "Warnings:        %s\n", colors.ColorizeWarning(fmt.Sprintf("%d", totalWarnings)))
+	fmt.Fprintf(&sb, "Info:            %s\n\n", colors.ColorizeInfo(fmt.Sprintf("%d", totalInfo)))
 
 	sb.WriteString(colors.ColorizeHeader("═══════════════════════════════════════════════════════════════\n\n"))
 
@@ -228,13 +219,13 @@ func (r *TextReporter) WriteSummary(_ context.Context, reports []*domain.Validat
 	sb.WriteString(colors.ColorizeHeader("  VALIDATION SUMMARY\n"))
 	sb.WriteString(colors.ColorizeHeader("═══════════════════════════════════════════════════════════════\n\n"))
 
-	sb.WriteString(fmt.Sprintf("Total Files:     %d\n", len(reports)))
-	sb.WriteString(fmt.Sprintf("Valid Files:     %s\n", colors.ColorizeSuccess(fmt.Sprintf("%d", validFiles))))
-	sb.WriteString(fmt.Sprintf("Invalid Files:   %s\n", colors.ColorizeError(fmt.Sprintf("%d", invalidFiles))))
-	sb.WriteString(fmt.Sprintf("Total Issues:    %d\n", totalErrors+totalWarnings+totalInfo))
-	sb.WriteString(fmt.Sprintf("Errors:          %s\n", colors.ColorizeError(fmt.Sprintf("%d", totalErrors))))
-	sb.WriteString(fmt.Sprintf("Warnings:        %s\n", colors.ColorizeWarning(fmt.Sprintf("%d", totalWarnings))))
-	sb.WriteString(fmt.Sprintf("Info:            %s\n\n", colors.ColorizeInfo(fmt.Sprintf("%d", totalInfo))))
+	fmt.Fprintf(&sb, "Total Files:     %d\n", len(reports))
+	fmt.Fprintf(&sb, "Valid Files:     %s\n", colors.ColorizeSuccess(fmt.Sprintf("%d", validFiles)))
+	fmt.Fprintf(&sb, "Invalid Files:   %s\n", colors.ColorizeError(fmt.Sprintf("%d", invalidFiles)))
+	fmt.Fprintf(&sb, "Total Issues:    %d\n", totalErrors+totalWarnings+totalInfo)
+	fmt.Fprintf(&sb, "Errors:          %s\n", colors.ColorizeError(fmt.Sprintf("%d", totalErrors)))
+	fmt.Fprintf(&sb, "Warnings:        %s\n", colors.ColorizeWarning(fmt.Sprintf("%d", totalWarnings)))
+	fmt.Fprintf(&sb, "Info:            %s\n\n", colors.ColorizeInfo(fmt.Sprintf("%d", totalInfo)))
 
 	sb.WriteString(colors.ColorizeHeader("FILES OVERVIEW\n"))
 	sb.WriteString(strings.Repeat("─", 63) + "\n")
@@ -245,11 +236,11 @@ func (r *TextReporter) WriteSummary(_ context.Context, reports []*domain.Validat
 			status = colors.ColorizeError("✗")
 		}
 
-		sb.WriteString(fmt.Sprintf("%s %s\n", status, colors.ColorizePath(report.FilePath)))
-		sb.WriteString(fmt.Sprintf("    Errors: %s, Warnings: %s, Info: %s\n",
+		fmt.Fprintf(&sb, "%s %s\n", status, colors.ColorizePath(report.FilePath))
+		fmt.Fprintf(&sb, "    Errors: %s, Warnings: %s, Info: %s\n",
 			colors.ColorizeError(fmt.Sprintf("%d", report.ErrorCount())),
 			colors.ColorizeWarning(fmt.Sprintf("%d", report.WarningCount())),
-			colors.ColorizeInfo(fmt.Sprintf("%d", report.InfoCount()))))
+			colors.ColorizeInfo(fmt.Sprintf("%d", report.InfoCount())))
 	}
 
 	sb.WriteString("\n" + colors.ColorizeHeader("═══════════════════════════════════════════════════════════════\n"))

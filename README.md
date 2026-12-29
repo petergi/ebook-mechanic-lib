@@ -665,6 +665,12 @@ in total. Cancellation is cooperative between reads and repair phases.
 
 ## CLI Usage
 
+The library command requires a backup for in-place repair. It creates a unique
+backup with a source mapping in an adjacent JSON file, validates the candidate and verifies the original bytes before replacing
+a regular file. Use only unmanaged copies with exclusive access. To preserve
+macOS permissions, access controls and recovery records, use the dedicated
+ebook-mechanic-cli project instead.
+
 This library includes its own `ebm-cli` under `cmd/`. Its options differ from those of the separate ebook-mechanic-cli project and its `ebm` executable.
 
 ```bash

@@ -20,6 +20,18 @@ func ExpandTargets(targets []string) ([]string, error) {
 	expanded := make([]string, 0, len(targets))
 	for _, target := range targets {
 		if hasGlob(target) {
+			prefix := target[:strings.IndexAny(target, "*?[")]
+			dir, _ := filepath.Split(prefix)
+			if dir != "" {
+				if err := checkPath(dir); err != nil {
+					return nil, err
+				}
+			}
+			for _, component := range strings.Split(target[len(prefix):], string(filepath.Separator)) {
+				if component == ".." {
+					return nil, fmt.Errorf("ambiguous parent traversal after glob in %q", target)
+				}
+			}
 			matches, err := filepath.Glob(target)
 			if err != nil {
 				return nil, err
@@ -41,6 +53,9 @@ func DiscoverFiles(targets []string, opts DiscoverOptions) ([]string, error) {
 	ignore := opts.Ignore
 
 	for _, target := range targets {
+		if err := checkPath(target); err != nil {
+			return nil, err
+		}
 		info, err := os.Stat(target)
 		if err != nil {
 			return nil, err
@@ -83,6 +98,9 @@ func walkDir(root string, maxDepth int, exts, ignore []string) ([]string, error)
 		}
 
 		if d.IsDir() {
+			if d.Name() == ".ebm" || strings.HasPrefix(d.Name(), ".ebm-lib-repair-") {
+				return filepath.SkipDir
+			}
 			if maxDepth >= 0 {
 				depth := strings.Count(filepath.Clean(path), string(filepath.Separator)) - rootDepth
 				if depth > maxDepth {
@@ -162,4 +180,16 @@ func matchesIgnore(path string, patterns []string) bool {
 
 func hasGlob(path string) bool {
 	return strings.ContainsAny(path, "*?[")
+}
+
+func checkPath(raw string) error {
+	a, err := os.Stat(raw)
+	if err != nil {
+		return err
+	}
+	b, err := os.Stat(filepath.Clean(raw))
+	if err != nil || !os.SameFile(a, b) {
+		return fmt.Errorf("ambiguous input %q", raw)
+	}
+	return nil
 }

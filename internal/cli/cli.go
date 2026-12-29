@@ -2,8 +2,11 @@ package cli
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/petergi/ebook-mechanic-lib/internal/bookio"
 	"io"
 	"os"
 	"path/filepath"
@@ -184,6 +187,15 @@ func ValidateReader(ctx context.Context, reader io.Reader, size int64, fileType 
 
 // RepairFile validates and repairs a file according to options.
 func RepairFile(ctx context.Context, path string, opts RepairOptions) (*ports.RepairResult, *domain.ValidationReport, error) {
+	var initial os.FileInfo
+	var original [32]byte
+	if opts.InPlace {
+		var err error
+		initial, original, err = inspectOriginal(path, opts.Backup)
+		if err != nil {
+			return nil, nil, err
+		}
+	}
 	fileType := strings.ToLower(filepath.Ext(path))
 	report, err := ValidateFile(ctx, path)
 	if err != nil {
@@ -229,39 +241,33 @@ func RepairFile(ctx context.Context, path string, opts RepairOptions) (*ports.Re
 		return result, report, err
 	}
 
-	if opts.InPlace {
-		backupPath := ""
-		if opts.Backup {
-			backupPath, err = backupFile(path, opts.BackupDir)
-			if err != nil {
-				return result, report, err
-			}
-		}
-		if err := os.Rename(outputPath, path); err != nil {
-			return result, report, err
-		}
-		if backupPath != "" {
-			result.BackupPath = backupPath
-		}
+	if result == nil || result.Error != nil || !result.Success || len(result.ActionsApplied) == 0 {
+		return result, report, errors.New("repair incomplete, original retained")
 	}
-
-	repairedPath := path
-	if !opts.InPlace {
-		repairedPath = outputPath
+	result.BackupPath = ""
+	finalReport, err := ValidateFile(ctx, outputPath)
+	if err != nil || finalReport == nil {
+		result.Success = false
+		return result, report, errors.Join(err, errors.New("cannot verify candidate"))
 	}
-	finalReport, err := ValidateFile(ctx, repairedPath)
-	if err != nil {
-		return result, report, err
-	}
-
 	result.Report = finalReport
 	if !finalReport.IsValid {
 		result.Success = false
+		return result, finalReport, nil
 	}
-
+	if opts.InPlace {
+		result.Success = false
+		result.BackupPath, err = publishCopy(ctx, path, outputPath, opts.BackupDir, initial, original)
+		if err != nil {
+			return result, report, err
+		}
+		result.Success = true
+		finalReport.FilePath = path
+	}
 	return result, finalReport, nil
 }
 
+// DefaultRepairedPath inserts .repaired before the book extension.
 func DefaultRepairedPath(path string) string {
 	return defaultRepairedPath(path)
 }
@@ -273,41 +279,110 @@ func defaultRepairedPath(path string) string {
 }
 
 func createTempPath(path string) (string, error) {
-	dir := filepath.Dir(path)
-	ext := filepath.Ext(path)
-	file, err := os.CreateTemp(dir, "ebm-lib-repair-*")
+	// RepairWithPreview requires a new file. Reserve its enclosing directory.
+	private, err := os.MkdirTemp(filepath.Dir(path), ".ebm-lib-repair-*")
 	if err != nil {
 		return "", err
 	}
-	name := file.Name()
-	if err := file.Close(); err != nil {
-		return "", err
-	}
-	if ext != "" {
-		rename := name + ext
-		if err := os.Rename(name, rename); err != nil {
-			return "", err
-		}
-		return rename, nil
-	}
-	return name, nil
+	return filepath.Join(private, "candidate"+filepath.Ext(path)), nil
 }
 
-func backupFile(path string, backupDir string) (string, error) {
+func backupFile(path, backupDir string) (string, error) {
 	dir := filepath.Dir(path)
 	if backupDir != "" {
 		dir = backupDir
 	}
-	if err := os.MkdirAll(dir, 0750); err != nil {
+	if err := os.MkdirAll(dir, 0700); err != nil {
 		return "", err
 	}
-	backupPath := filepath.Join(dir, filepath.Base(path)+".bak")
-	input, err := os.ReadFile(path) //nolint:gosec
+	input, err := os.DirFS(filepath.Dir(path)).Open(filepath.Base(path))
 	if err != nil {
 		return "", err
 	}
-	if err := os.WriteFile(backupPath, input, 0600); err != nil {
+	defer func() { _ = input.Close() }()
+	info, err := input.Stat()
+	if err != nil || !info.Mode().IsRegular() || info.Size() > bookio.MaxBook {
+		return "", errors.New("invalid backup source")
+	}
+	out, err := os.CreateTemp(dir, ".ebm-backup-*.bak")
+	if err != nil {
 		return "", err
 	}
-	return backupPath, nil
+	n, err := io.Copy(out, io.LimitReader(input, bookio.MaxBook+1))
+	if err = errors.Join(err, out.Sync(), out.Close()); err != nil {
+		return "", err
+	}
+	if n != info.Size() {
+		return "", errors.New("source size changed during backup")
+	}
+	origin, err := filepath.Abs(path)
+	if err != nil {
+		return "", err
+	}
+	record, err := os.OpenFile(filepath.Clean(out.Name()+".json"), os.O_CREATE|os.O_WRONLY|os.O_EXCL, 0600)
+	if err != nil {
+		return "", err
+	}
+	err = errors.Join(json.NewEncoder(record).Encode(map[string]string{"source": origin, "backup": out.Name()}), record.Sync(), record.Close())
+	return out.Name(), err
+}
+
+func fileDigest(name string) ([32]byte, error) {
+	f, err := os.DirFS(filepath.Dir(name)).Open(filepath.Base(name))
+	if err != nil {
+		return [32]byte{}, err
+	}
+	h := sha256.New()
+	n, err := io.Copy(h, io.LimitReader(f, bookio.MaxBook+1))
+	if err = errors.Join(err, f.Close()); err != nil {
+		return [32]byte{}, err
+	}
+	if n > bookio.MaxBook {
+		return [32]byte{}, errors.New("book exceeds size limit")
+	}
+	return [32]byte(h.Sum(nil)), nil
+}
+
+func inspectOriginal(path string, backup bool) (os.FileInfo, [32]byte, error) {
+	if !backup {
+		return nil, [32]byte{}, errors.New("in-place repair requires --backup")
+	}
+	st, err := os.Lstat(path)
+	if err != nil || !st.Mode().IsRegular() || st.Size() > bookio.MaxBook || st.Mode().Perm()&0600 != 0600 {
+		return nil, [32]byte{}, errors.New("expected a readable and writable regular book")
+	}
+	// Directory-based opens normalize parent traversals. Refuse any change of identity.
+	clean, err := os.Lstat(filepath.Clean(path))
+	if err != nil || !os.SameFile(st, clean) {
+		return nil, [32]byte{}, errors.New("ambiguous book path")
+	}
+	sum, err := fileDigest(path)
+	return st, sum, err
+}
+
+func publishCopy(ctx context.Context, path, candidate, dir string, initial os.FileInfo, original [32]byte) (string, error) {
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
+	backup, err := backupFile(path, dir)
+	if err != nil {
+		return "", err
+	}
+	if err = os.Chmod(candidate, initial.Mode().Perm()); err != nil {
+		return backup, err
+	}
+	for _, file := range []string{backup, path} {
+		digest, e := fileDigest(file)
+		if e != nil || digest != original {
+			return backup, errors.New("source or backup changed during repair")
+		}
+	}
+	current, err := os.Lstat(path)
+	if err != nil || !os.SameFile(initial, current) || current.Size() != initial.Size() || !current.ModTime().Equal(initial.ModTime()) || current.Mode() != initial.Mode() {
+		return backup, errors.New("source changed during repair")
+	}
+	if err = ctx.Err(); err != nil {
+		return backup, err
+	}
+	return backup, os.Rename(candidate, path)
 }

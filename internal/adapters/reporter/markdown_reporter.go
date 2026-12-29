@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"os"
 	"strings"
 
 	"github.com/petergi/ebook-mechanic-lib/internal/domain"
@@ -54,7 +53,7 @@ func (r *MarkdownReporter) Format(_ context.Context, report *domain.ValidationRe
 		}
 	}
 
-	sb.WriteString(fmt.Sprintf("# Validation Report: %s\n\n", report.FilePath))
+	fmt.Fprintf(&sb, "# Validation Report: %s\n\n", report.FilePath)
 
 	if report.IsValid {
 		sb.WriteString("**Status:** ✅ Valid\n\n")
@@ -62,15 +61,15 @@ func (r *MarkdownReporter) Format(_ context.Context, report *domain.ValidationRe
 		sb.WriteString("**Status:** ❌ Invalid\n\n")
 	}
 
-	sb.WriteString(fmt.Sprintf("- **File Type:** %s\n", report.FileType))
-	sb.WriteString(fmt.Sprintf("- **Validation Time:** %s\n", report.ValidationTime.Format("2006-01-02 15:04:05")))
-	sb.WriteString(fmt.Sprintf("- **Duration:** %s\n\n", report.Duration))
+	fmt.Fprintf(&sb, "- **File Type:** %s\n", report.FileType)
+	fmt.Fprintf(&sb, "- **Validation Time:** %s\n", report.ValidationTime.Format("2006-01-02 15:04:05"))
+	fmt.Fprintf(&sb, "- **Duration:** %s\n\n", report.Duration)
 
 	sb.WriteString("## Summary\n\n")
-	sb.WriteString(fmt.Sprintf("- **Total Issues:** %d\n", len(errors)+len(warnings)+len(info)))
-	sb.WriteString(fmt.Sprintf("- **Errors:** %d\n", len(errors)))
-	sb.WriteString(fmt.Sprintf("- **Warnings:** %d\n", len(warnings)))
-	sb.WriteString(fmt.Sprintf("- **Info:** %d\n\n", len(info)))
+	fmt.Fprintf(&sb, "- **Total Issues:** %d\n", len(errors)+len(warnings)+len(info))
+	fmt.Fprintf(&sb, "- **Errors:** %d\n", len(errors))
+	fmt.Fprintf(&sb, "- **Warnings:** %d\n", len(warnings))
+	fmt.Fprintf(&sb, "- **Info:** %d\n\n", len(info))
 
 	if len(errors) > 0 {
 		sb.WriteString("## Errors\n\n")
@@ -93,7 +92,7 @@ func (r *MarkdownReporter) Format(_ context.Context, report *domain.ValidationRe
 	if options != nil && options.Verbose && len(report.Metadata) > 0 {
 		sb.WriteString("## Metadata\n\n")
 		for key, value := range report.Metadata {
-			sb.WriteString(fmt.Sprintf("- **%s:** %v\n", key, value))
+			fmt.Fprintf(&sb, "- **%s:** %v\n", key, value)
 		}
 		sb.WriteString("\n")
 	}
@@ -114,15 +113,7 @@ func (r *MarkdownReporter) Write(ctx context.Context, report *domain.ValidationR
 
 // WriteToFile writes a Markdown report to a file.
 func (r *MarkdownReporter) WriteToFile(ctx context.Context, report *domain.ValidationReport, filePath string, options *ports.ReportOptions) error {
-	file, err := os.Create(filePath) //nolint:gosec
-	if err != nil {
-		return fmt.Errorf("failed to create file: %w", err)
-	}
-	defer func() {
-		_ = file.Close()
-	}()
-
-	return r.Write(ctx, report, file, options)
+	return writeNew(filePath, func(w io.Writer) error { return r.Write(ctx, report, w, options) })
 }
 
 // FormatMultiple renders multiple reports as Markdown.
@@ -147,13 +138,13 @@ func (r *MarkdownReporter) FormatMultiple(ctx context.Context, reports []*domain
 	}
 
 	sb.WriteString("# Validation Report Summary\n\n")
-	sb.WriteString(fmt.Sprintf("- **Total Files:** %d\n", len(reports)))
-	sb.WriteString(fmt.Sprintf("- **Valid Files:** %d\n", validFiles))
-	sb.WriteString(fmt.Sprintf("- **Invalid Files:** %d\n", invalidFiles))
-	sb.WriteString(fmt.Sprintf("- **Total Issues:** %d\n", totalErrors+totalWarnings+totalInfo))
-	sb.WriteString(fmt.Sprintf("- **Errors:** %d\n", totalErrors))
-	sb.WriteString(fmt.Sprintf("- **Warnings:** %d\n", totalWarnings))
-	sb.WriteString(fmt.Sprintf("- **Info:** %d\n\n", totalInfo))
+	fmt.Fprintf(&sb, "- **Total Files:** %d\n", len(reports))
+	fmt.Fprintf(&sb, "- **Valid Files:** %d\n", validFiles)
+	fmt.Fprintf(&sb, "- **Invalid Files:** %d\n", invalidFiles)
+	fmt.Fprintf(&sb, "- **Total Issues:** %d\n", totalErrors+totalWarnings+totalInfo)
+	fmt.Fprintf(&sb, "- **Errors:** %d\n", totalErrors)
+	fmt.Fprintf(&sb, "- **Warnings:** %d\n", totalWarnings)
+	fmt.Fprintf(&sb, "- **Info:** %d\n\n", totalInfo)
 
 	sb.WriteString("---\n\n")
 
@@ -205,13 +196,13 @@ func (r *MarkdownReporter) WriteSummary(_ context.Context, reports []*domain.Val
 	}
 
 	sb.WriteString("# Validation Summary\n\n")
-	sb.WriteString(fmt.Sprintf("- **Total Files:** %d\n", len(reports)))
-	sb.WriteString(fmt.Sprintf("- **Valid Files:** %d\n", validFiles))
-	sb.WriteString(fmt.Sprintf("- **Invalid Files:** %d\n", invalidFiles))
-	sb.WriteString(fmt.Sprintf("- **Total Issues:** %d\n", totalErrors+totalWarnings+totalInfo))
-	sb.WriteString(fmt.Sprintf("- **Errors:** %d\n", totalErrors))
-	sb.WriteString(fmt.Sprintf("- **Warnings:** %d\n", totalWarnings))
-	sb.WriteString(fmt.Sprintf("- **Info:** %d\n\n", totalInfo))
+	fmt.Fprintf(&sb, "- **Total Files:** %d\n", len(reports))
+	fmt.Fprintf(&sb, "- **Valid Files:** %d\n", validFiles)
+	fmt.Fprintf(&sb, "- **Invalid Files:** %d\n", invalidFiles)
+	fmt.Fprintf(&sb, "- **Total Issues:** %d\n", totalErrors+totalWarnings+totalInfo)
+	fmt.Fprintf(&sb, "- **Errors:** %d\n", totalErrors)
+	fmt.Fprintf(&sb, "- **Warnings:** %d\n", totalWarnings)
+	fmt.Fprintf(&sb, "- **Info:** %d\n\n", totalInfo)
 
 	sb.WriteString("## Files Overview\n\n")
 	sb.WriteString("| File | Status | Errors | Warnings | Info |\n")
@@ -222,12 +213,12 @@ func (r *MarkdownReporter) WriteSummary(_ context.Context, reports []*domain.Val
 		if !report.IsValid {
 			status = "❌"
 		}
-		sb.WriteString(fmt.Sprintf("| %s | %s | %d | %d | %d |\n",
+		fmt.Fprintf(&sb, "| %s | %s | %d | %d | %d |\n",
 			report.FilePath,
 			status,
 			report.ErrorCount(),
 			report.WarningCount(),
-			report.InfoCount()))
+			report.InfoCount())
 	}
 
 	_, err := writer.Write([]byte(sb.String()))

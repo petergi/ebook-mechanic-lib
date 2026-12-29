@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -31,6 +32,21 @@ func RunBatchValidate(ctx context.Context, targets []string, opts BatchOptions, 
 
 	rep := BuildReporter(reportOpts.Format, filter)
 	multi := buildMultiReporter(rep)
+	var dest *os.File
+	if multi != nil && opts.OutputPath != "" {
+		if err = os.MkdirAll(filepath.Dir(opts.OutputPath), 0700); err != nil {
+			return BatchResult{InternalError: err}, err
+		}
+		dest, err = reporter.Reserve(opts.OutputPath)
+		if err != nil {
+			return BatchResult{InternalError: err}, err
+		}
+		defer func() {
+			if dest != nil {
+				_ = dest.Close()
+			}
+		}()
+	}
 
 	style := progressStyle{useColor: reportOpts.ColorEnabled, mode: opts.Progress}
 	progress := buildProgress(out, style)
@@ -55,18 +71,10 @@ func RunBatchValidate(ctx context.Context, targets []string, opts BatchOptions, 
 	}
 
 	if multi != nil {
-		if opts.OutputPath != "" {
-			if err := os.MkdirAll(filepath.Dir(opts.OutputPath), 0750); err != nil {
-				return BatchResult{InternalError: err}, err
-			}
-			file, err := os.Create(opts.OutputPath)
+		if dest != nil {
+			err = errors.Join(multi.WriteSummary(ctx, result.Reports, dest, reportOpts), dest.Sync(), dest.Close())
+			dest = nil
 			if err != nil {
-				return BatchResult{InternalError: err}, err
-			}
-			defer func() {
-				_ = file.Close()
-			}()
-			if err := multi.WriteSummary(ctx, result.Reports, file, reportOpts); err != nil {
 				return BatchResult{InternalError: err}, err
 			}
 		} else if err := multi.WriteSummary(ctx, result.Reports, out, reportOpts); err != nil {
@@ -89,6 +97,21 @@ func RunBatchRepair(ctx context.Context, targets []string, opts BatchOptions, re
 
 	rep := BuildReporter(reportOpts.Format, filter)
 	multi := buildMultiReporter(rep)
+	var dest *os.File
+	if multi != nil && opts.OutputPath != "" {
+		if err = os.MkdirAll(filepath.Dir(opts.OutputPath), 0700); err != nil {
+			return BatchResult{InternalError: err}, err
+		}
+		dest, err = reporter.Reserve(opts.OutputPath)
+		if err != nil {
+			return BatchResult{InternalError: err}, err
+		}
+		defer func() {
+			if dest != nil {
+				_ = dest.Close()
+			}
+		}()
+	}
 
 	style := progressStyle{useColor: reportOpts.ColorEnabled, mode: opts.Progress}
 	progress := buildProgress(out, style)
@@ -120,18 +143,10 @@ func RunBatchRepair(ctx context.Context, targets []string, opts BatchOptions, re
 	}
 
 	if multi != nil {
-		if opts.OutputPath != "" {
-			if err := os.MkdirAll(filepath.Dir(opts.OutputPath), 0750); err != nil {
-				return BatchResult{InternalError: err}, err
-			}
-			file, err := os.Create(opts.OutputPath)
+		if dest != nil {
+			err = errors.Join(multi.WriteSummary(ctx, result.Reports, dest, reportOpts), dest.Sync(), dest.Close())
+			dest = nil
 			if err != nil {
-				return BatchResult{InternalError: err}, err
-			}
-			defer func() {
-				_ = file.Close()
-			}()
-			if err := multi.WriteSummary(ctx, result.Reports, file, reportOpts); err != nil {
 				return BatchResult{InternalError: err}, err
 			}
 		} else if err := multi.WriteSummary(ctx, result.Reports, out, reportOpts); err != nil {

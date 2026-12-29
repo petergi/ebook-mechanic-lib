@@ -1,15 +1,14 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"fmt"
-	"os"
 	"sort"
 	"strings"
 
 	"github.com/spf13/cobra"
 
+	"github.com/petergi/ebook-mechanic-lib/internal/adapters/pdf"
 	"github.com/petergi/ebook-mechanic-lib/internal/cli"
 	"github.com/petergi/ebook-mechanic-lib/internal/ports"
 )
@@ -61,12 +60,11 @@ func newRepairCmd(root *rootFlags) *cobra.Command {
 			}
 
 			if result != nil {
-				outputPath := ""
-				if flags.inPlace {
+				outputPath := flags.output
+				switch {
+				case flags.inPlace || len(result.ActionsApplied) == 0:
 					outputPath = args[0]
-				} else if flags.output != "" {
-					outputPath = flags.output
-				} else {
+				case outputPath == "":
 					outputPath = cli.DefaultRepairedPath(args[0])
 				}
 
@@ -83,8 +81,14 @@ func newRepairCmd(root *rootFlags) *cobra.Command {
 				}
 
 				if outputPath != "" && appliedAction(result, "append_eof_marker") {
-					if err := verifyEOFMarker(outputPath); err != nil {
-						return err
+					// Reuse the validator's final 1024-byte trailer check.
+					if report == nil {
+						return fmt.Errorf("missing PDF validation report")
+					}
+					for _, issue := range report.Errors {
+						if issue.Code == pdf.ErrorCodePDFTrailer003 {
+							return fmt.Errorf("missing EOF marker in repaired output")
+						}
 					}
 					_, _ = fmt.Fprintf(cmd.OutOrStdout(), "Verified: %s marker present\n", "%%EOF")
 				}
@@ -126,24 +130,6 @@ func appliedAction(result *ports.RepairResult, actionType string) bool {
 		}
 	}
 	return false
-}
-
-func verifyEOFMarker(path string) error {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return fmt.Errorf("read repaired output: %w", err)
-	}
-	if len(data) == 0 {
-		return fmt.Errorf("repaired output is empty")
-	}
-	last := data
-	if len(data) > 1024 {
-		last = data[len(data)-1024:]
-	}
-	if !bytes.Contains(last, []byte("%%EOF")) {
-		return fmt.Errorf("missing %%EOF marker in repaired output")
-	}
-	return nil
 }
 
 func manualRepairWarnings(result *ports.RepairResult) []string {

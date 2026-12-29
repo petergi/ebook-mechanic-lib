@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"os"
 
 	"github.com/petergi/ebook-mechanic-lib/internal/domain"
 	"github.com/petergi/ebook-mechanic-lib/internal/ports"
@@ -98,15 +97,7 @@ func (r *JSONReporter) Write(ctx context.Context, report *domain.ValidationRepor
 
 // WriteToFile writes a JSON report to a file.
 func (r *JSONReporter) WriteToFile(ctx context.Context, report *domain.ValidationReport, filePath string, options *ports.ReportOptions) error {
-	file, err := os.Create(filePath) //nolint:gosec
-	if err != nil {
-		return fmt.Errorf("failed to create file: %w", err)
-	}
-	defer func() {
-		_ = file.Close()
-	}()
-
-	return r.Write(ctx, report, file, options)
+	return writeNew(filePath, func(w io.Writer) error { return r.Write(ctx, report, w, options) })
 }
 
 // FormatMultiple renders multiple reports as JSON.
