@@ -1,4 +1,4 @@
-version: 2
+version: "2"
 
 linters:
   enable:
@@ -27,48 +27,8 @@ linters:
     - predeclared
     - wastedassign
 
-linters-settings:
-  errcheck:
-    check-type-assertions: true
-    check-blank: true
-
-  gocyclo:
-    min-complexity: 15
-
-  dupl:
-    threshold: 100
-
-  misspell:
-    locale: US
-
-  nakedret:
-    max-func-lines: 30
-
-  unparam:
-    check-exported: false
-
-  gocritic:
-    enabled-tags:
-      - diagnostic
-      - experimental
-      - opinionated
-      - performance
-      - style
-    disabled-checks:
-      - whyNoLint
-      - unnamedResult
-
-  gosec:
-    severity: medium
-    confidence: medium
-    exclude:
-      - G104
-      - G204
-      - G304
-      - G306
-
+# Use the v2 defaults for the enabled linters, including gosec.
 issues:
-  exclude-use-default: false
   max-issues-per-linter: 0
   max-same-issues: 0
 

@@ -9,6 +9,10 @@ automation and coverage policies.
 | `master` | `.github/workflows/master.yml` | Go 1.27.x, module verification, build, generated fixtures, race tests, lint, vet and local documentation links |
 | `main` or `develop` | [ci.yml](../.github/workflows/ci.yml) | Go 1.21 build, lint, race tests, aggregate coverage, Docker image build and benchmark jobs |
 
+On `master`, the golangci-lint action uses v2.16.0 and verifies the
+configuration schema before checking Go code. Use [the local lint
+target](TESTING.md) to reproduce both checks.
+
 The master checks do not enforce the other workflow's aggregate threshold.
 In `ci.yml` the test job requires at least 80% total statement coverage.
 It uploads a profile. This is a configured threshold, independent of the

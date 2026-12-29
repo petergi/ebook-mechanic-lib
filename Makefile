@@ -144,6 +144,7 @@ coverage: generate-fixtures ## Generate test coverage report
 .PHONY: lint
 lint: ## Run linter on the codebase
 	@echo "$(BOLD)$(MAGENTA)Running linter...$(RESET)"
+	$(GOLINT) config verify
 	$(GOLINT) run ./...
 	@echo "$(BOLD)$(MAGENTA)✓ Linting complete$(RESET)"
 

@@ -6,13 +6,19 @@ that supports the Go race detector. Run from the module root.
 ~~~sh
 make test
 go vet ./...
-golangci-lint run ./...
+make lint
 make docs-links
 ~~~
 
 The test target generates fixtures when the minimal book for a format is
 missing. It then runs all Go packages with the race detector and a five-minute
 timeout. The documentation check resolves relative Markdown links.
+
+Use golangci-lint v2.16.0 to match the `master` workflow. The lint target
+runs `golangci-lint config verify` to check `.golangci.yml` against its
+schema before running `golangci-lint run ./...`. Either step can fail the
+target. Running the linter alone skips the separate schema check.
+
 For focused integration tests or a local coverage profile, run the following.
 
 ~~~sh
