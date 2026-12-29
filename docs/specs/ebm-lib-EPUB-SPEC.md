@@ -1,5 +1,9 @@
 # ebm-lib System Requirements Specification – EPUB Validation Module
 
+These requirements describe design targets. See the [implemented scope](../SPEC.md)
+and [current repair API](../pkg/ebmlib/README.md) before relying on an action.
+Path-based candidate creation refuses an occupied destination.
+
 **Project Name**: ebm-lib  
 **Module Focus**: EPUB Validation and Repair  
 **Description**: ebm-lib is a multi-platform library (usable in CLIs, web apps, mobile apps, and desktop UIs) that provides comprehensive tools for working with EPUB files. The EPUB module emphasizes **validation** and, where possible, **automatic repair** of invalid EPUBs.  

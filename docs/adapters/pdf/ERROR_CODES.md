@@ -1,5 +1,10 @@
 # PDF Validation Error Codes
 
+This catalog explains common findings. Consult the
+[current validator source](../../../internal/adapters/pdf) for emitted codes.
+A sample severity or suggested remedy does not authorize a repair. Inspect the
+actual report and [repair preview](../../pkg/ebmlib/README.md).
+
 This document provides a complete reference for all error codes used by the PDF structure validators, aligned with PDF 1.7 specifications and ISO 32000-1:2008.
 
 ## Error Code Reference - Section 3: Basic Structure Validation

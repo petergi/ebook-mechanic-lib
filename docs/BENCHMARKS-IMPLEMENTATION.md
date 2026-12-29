@@ -1,5 +1,9 @@
 # Performance Benchmarking Implementation Summary
 
+This record describes earlier benchmark work. Use the
+[current benchmark guide](BENCHMARKING.md) for runnable checks and interpretation.
+The numbers below describe previous measurements, not a baseline for a new machine.
+
 This document provides an overview of the comprehensive performance benchmarking suite implemented for the EPUB/PDF validation library.
 
 ## Overview

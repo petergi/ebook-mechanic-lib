@@ -38,7 +38,8 @@ const (
 	SeverityInfo = domain.SeverityInfo
 )
 
-// RepairResult contains the outcome of a repair operation including success status and applied actions.
+// RepairResult describes actions applied. For public path repairs, BackupPath
+// names the candidate file. No separate original backup is made.
 type RepairResult = ports.RepairResult
 
 // RepairPreview describes the repair actions that would be performed without actually modifying the file.
@@ -60,10 +61,10 @@ const (
 	// FormatText outputs validation reports in plain text format.
 	FormatText = ports.FormatText
 
-	// FormatHTML outputs validation reports in HTML format.
+	// FormatHTML is reserved. Public report functions reject this format.
 	FormatHTML = ports.FormatHTML
 
-	// FormatXML outputs validation reports in XML format.
+	// FormatXML is reserved. Public report functions reject this format.
 	FormatXML = ports.FormatXML
 
 	// FormatMarkdown outputs validation reports in Markdown format.
@@ -205,22 +206,10 @@ func ValidatePDFReaderWithContext(ctx context.Context, reader io.Reader) (*Valid
 	return convertPDFValidationResult("", result), nil
 }
 
-// RepairEPUB attempts to automatically repair an EPUB file.
-// First validates the file, then applies safe automatic repairs for common issues.
-// Creates a backup of the original file before modifying.
-//
-// Returns a RepairResult indicating success and the actions taken,
-// or an error if validation or repair fails.
-//
-// Example:
-//
-//	result, err := ebmlib.RepairEPUB("broken.epub")
-//	if err != nil {
-//	    log.Fatal(err)
-//	}
-//	if result.Success {
-//	    fmt.Printf("Repaired! Backup at: %s\n", result.BackupPath)
-//	}
+// RepairEPUB validates a book and attempts to write a separate candidate
+// ending in _repaired.epub. An already valid book succeeds without output.
+// The source remains in place. BackupPath names the candidate when written.
+// Check the error, result and applied actions, then validate the finished file.
 func RepairEPUB(filePath string) (*RepairResult, error) {
 	return RepairEPUBWithContext(context.Background(), filePath)
 }
@@ -248,15 +237,9 @@ func RepairEPUBWithContext(ctx context.Context, filePath string) (*RepairResult,
 	return repairService.Apply(ctx, filePath, preview)
 }
 
-// RepairEPUBWithPreview applies a pre-generated repair preview to an EPUB file.
-// This allows you to review and potentially modify the repair actions before applying them.
-// The repaired file is saved to the specified outputPath.
-//
-// Example:
-//
-//	preview, _ := ebmlib.PreviewEPUBRepair("broken.epub")
-//	// Review preview.Actions...
-//	result, err := ebmlib.RepairEPUBWithPreview("broken.epub", preview, "fixed.epub")
+// RepairEPUBWithPreview applies a reviewed plan to a fresh outputPath.
+// It leaves the input in place and refuses existing destinations. A failure
+// can leave an incomplete candidate. Verify the result before using it.
 func RepairEPUBWithPreview(filePath string, preview *RepairPreview, outputPath string) (*RepairResult, error) {
 	return RepairEPUBWithPreviewContext(context.Background(), filePath, preview, outputPath)
 }
@@ -313,22 +296,10 @@ func PreviewEPUBRepairWithContext(ctx context.Context, filePath string) (*Repair
 	return repairService.Preview(ctx, report)
 }
 
-// RepairPDF attempts to automatically repair a PDF file.
-// First validates the file, then applies safe automatic repairs for common structural issues.
-// Creates a backup of the original file before modifying.
-//
-// Returns a RepairResult indicating success and the actions taken,
-// or an error if validation or repair fails.
-//
-// Example:
-//
-//	result, err := ebmlib.RepairPDF("broken.pdf")
-//	if err != nil {
-//	    log.Fatal(err)
-//	}
-//	if result.Success {
-//	    fmt.Printf("Repaired! Backup at: %s\n", result.BackupPath)
-//	}
+// RepairPDF validates a book and attempts to write a separate candidate
+// ending in _repaired.pdf. An already valid book succeeds without output.
+// The source remains in place. BackupPath names the candidate when written.
+// Check the error, result and applied actions, then validate the finished file.
 func RepairPDF(filePath string) (*RepairResult, error) {
 	return RepairPDFWithContext(context.Background(), filePath)
 }
@@ -356,15 +327,9 @@ func RepairPDFWithContext(ctx context.Context, filePath string) (*RepairResult, 
 	return repairService.Apply(ctx, filePath, preview)
 }
 
-// RepairPDFWithPreview applies a pre-generated repair preview to a PDF file.
-// This allows you to review and potentially modify the repair actions before applying them.
-// The repaired file is saved to the specified outputPath.
-//
-// Example:
-//
-//	preview, _ := ebmlib.PreviewPDFRepair("broken.pdf")
-//	// Review preview.Actions...
-//	result, err := ebmlib.RepairPDFWithPreview("broken.pdf", preview, "fixed.pdf")
+// RepairPDFWithPreview applies a reviewed plan to a fresh outputPath.
+// It leaves the input in place and refuses existing destinations. A failure
+// can leave an incomplete candidate. Verify the result before using it.
 func RepairPDFWithPreview(filePath string, preview *RepairPreview, outputPath string) (*RepairResult, error) {
 	return RepairPDFWithPreviewContext(context.Background(), filePath, preview, outputPath)
 }
@@ -498,7 +463,8 @@ func WriteReportWithContext(ctx context.Context, report *ValidationReport, write
 }
 
 // WriteReportToFile writes a validation report to a file with the specified options.
-// Automatically creates the file if it doesn't exist, or overwrites it if it does.
+// It requires a new destination without an EPUB or PDF extension.
+// A delivery failure can leave a partial report.
 //
 // Example:
 //

@@ -1,43 +1,17 @@
-# Scripts
+# Maintenance scripts
 
-This directory contains utility scripts for development and CI/CD operations.
+These scripts live in the [repository's scripts directory](../../scripts).
+Use the [testing guide](../TESTING.md) for the routine checks.
 
-## Available Scripts
+| Script | Effect |
+| --- | --- |
+| `check-docs-links.py` | Resolves local Markdown link targets. It does not fetch external pages. |
+| `check-coverage.sh` | Runs race tests and evaluates total statement coverage against an optional threshold, default 80%. Generate fixtures first. |
+| `run-benchmarks.sh` | Runs integration benchmarks with memory metrics and writes the selected results file. |
+| `benchmark-compare.sh` | Compares files, can initialize a missing baseline and can install benchstat. See [limitations](../BENCHMARKING.md). |
+| `setup-hooks.sh` | Requires pre-commit and installs hooks into the working checkout. |
+| `wiki-sync.sh` | Operates on a separate wiki checkout. Synchronization can replace or remove pages. Full synchronization can also commit and push. |
 
-### setup-hooks.sh
-
-Sets up pre-commit hooks for the repository.
-
-**Usage:**
-```bash
-./scripts/setup-hooks.sh
-```
-
-**Prerequisites:**
-- pre-commit must be installed (`pip install pre-commit` or `brew install pre-commit`)
-
-### check-coverage.sh
-
-Runs tests with coverage and checks if coverage meets the threshold.
-
-**Usage:**
-```bash
-# Use default threshold (80%)
-./scripts/check-coverage.sh
-
-# Use custom threshold
-./scripts/check-coverage.sh 75
-```
-
-**Features:**
-- Runs tests with race detector
-- Generates coverage report
-- Checks coverage against threshold
-- Provides guidance on viewing detailed coverage
-
-## Making Scripts Executable
-
-If scripts are not executable, run:
-```bash
-chmod +x scripts/*.sh
-```
+Treat wiki publication as separate from repository changes. Review local
+differences, preserve independent edits and obtain approval before replacing
+pages or publishing. Avoid automated cleanup of a working wiki directory.

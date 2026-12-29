@@ -1,5 +1,10 @@
 # Comprehensive Test Suite Implementation - COMPLETE
 
+**Historical implementation record.** Completion claims and examples below
+describe work at the time. For current behavior use the [testing guide](TESTING.md),
+[public API](pkg/ebmlib/README.md) and [command guide](USER_GUIDE.md).
+The current public repair path writes a new candidate and leaves the source in place.
+
 All requirements have been successfully implemented. See TESTING_IMPLEMENTATION.md for details.
 
 ## Quick Start

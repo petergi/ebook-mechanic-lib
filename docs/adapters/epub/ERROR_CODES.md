@@ -1,5 +1,10 @@
 # EPUB Validation Error Codes
 
+This catalog explains common findings. Consult the
+[current validator source](../../../internal/adapters/epub) for emitted codes.
+A sample severity or suggested remedy does not authorize a repair. Inspect the
+actual report and [repair preview](../../pkg/ebmlib/README.md).
+
 This document provides a complete reference for all error codes used by the EPUB validators, aligned with EPUB specifications.
 
 ## Error Code Reference

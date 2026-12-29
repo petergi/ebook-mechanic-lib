@@ -3,6 +3,8 @@
 ## Status
 Accepted
 
+The current [public API](../pkg/ebmlib/README.md) exposes a preview and an aggressive EPUB preview option. The caller decides which actions to authorize. The bundled command does not expose an aggressive flag.
+
 ## Context
 Automatic repairs can alter content or structure. Users need predictable behavior and explicit control over higher-risk fixes.
 

@@ -1,5 +1,25 @@
 # ebm-lib Architecture
 
+## Current implementation
+
+The [public Go package](pkg/ebmlib/README.md) exposes validation, preview,
+candidate writing and reporting. It connects domain types and ports to the
+EPUB, PDF and reporter adapters. The [book I/O helpers](../internal/bookio)
+enforce input limits, check declared ZIP sizes and finalize fresh path outputs.
+The handle-based repair method leaves destination finalization to the caller.
+
+The [bundled command](USER_GUIDE.md) uses Cobra and the internal worker pool.
+Batch jobs and results use buffered channels and collection in completion
+order. Cancellation can leave fewer results than requested. Its in-place
+policy requires a backup and checks original bytes before rename. It has
+different flags and safeguards from the separate `ebm` application.
+
+## Original design record
+
+The diagrams, interface sketches and file inventory below reflect the original
+design. Use the current package sources and [test inventory](TEST_SUITE.md)
+when implementing changes.
+
 **Style:** Hexagonal Architecture (Ports & Adapters)  
 **Language:** Go 1.21+  
 **Last Updated:** December 2025  

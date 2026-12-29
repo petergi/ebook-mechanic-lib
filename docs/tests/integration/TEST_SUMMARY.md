@@ -1,5 +1,8 @@
 # Test Corpus Summary
 
+This is a historical test report. See the [current integration guide](README.md)
+and rerun the [test suite](../../TESTING.md) for a new revision.
+
 This document provides a comprehensive overview of the test corpus, including all fixtures, test coverage, and validation methodology.
 
 ## Quick Stats

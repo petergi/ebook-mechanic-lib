@@ -3,6 +3,8 @@
 ## Status
 Accepted
 
+This decision covers the bundled [ebm-cli command](../USER_GUIDE.md). The separate ebm executable has its own user interface and option set.
+
 ## Context
 The project requires a production-ready CLI with subcommands, consistent help text, structured flags, and shell-friendly behavior across platforms.
 

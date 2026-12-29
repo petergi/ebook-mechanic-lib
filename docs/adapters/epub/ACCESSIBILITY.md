@@ -1,5 +1,9 @@
 # EPUB Accessibility Validator
 
+These are selected accessibility checks. They do not certify conformance.
+Review the [implementation](../../../internal/adapters/epub/accessibility_validator.go)
+and do a manual accessibility review before publication.
+
 The EPUB Accessibility Validator provides comprehensive accessibility compliance checking for EPUB content documents, supporting WCAG 2.1 (Level A and AA) and EPUB Accessibility 1.1 standards.
 
 ## Features

@@ -1,5 +1,9 @@
 # Performance Changelog
 
+This record describes earlier benchmark work. Use the
+[current benchmark guide](BENCHMARKING.md) for runnable checks and interpretation.
+The numbers below describe previous measurements, not a baseline for a new machine.
+
 This document tracks significant performance improvements and regressions across versions.
 
 ## Format

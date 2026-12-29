@@ -1,5 +1,10 @@
 # PDF Structure Validator Documentation
 
+This is an earlier implementation record for an internal package. Consult
+the [current adapter guide](README.md) and [public Go API](../../pkg/ebmlib/README.md)
+for today's interfaces, destination rules and limits. Treat examples and counts
+in the record as historical.
+
 ## Overview
 
 The PDF Structure Validator implements comprehensive validation of PDF basic well-formedness according to PDF 1.7 specifications (ISO 32000-1:2008). It uses the unipdf library for robust PDF parsing and validation.

@@ -3,6 +3,8 @@
 ## Status
 Accepted
 
+See the [current architecture](../ARCHITECTURE.md) and [worker pool](../../internal/batch/engine.go) for queue and cancellation behavior.
+
 ## Context
 Batch validation and repair must scale to large directories while supporting cancellation, backpressure, and predictable resource usage.
 

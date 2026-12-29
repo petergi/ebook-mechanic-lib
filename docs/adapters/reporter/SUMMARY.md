@@ -1,5 +1,10 @@
 # Reporter Adapters - Implementation Summary
 
+This is an earlier implementation record for an internal package. Consult
+the [current adapter guide](README.md) and [public Go API](../../pkg/ebmlib/README.md)
+for today's interfaces, destination rules and limits. Treat examples and counts
+in the record as historical.
+
 ## Files Created
 
 ### Source Files (5)

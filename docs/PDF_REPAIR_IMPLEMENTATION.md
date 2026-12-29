@@ -1,5 +1,10 @@
 # PDF Repair Service - Complete Implementation
 
+**Historical implementation record.** Completion claims and examples below
+describe work at the time. For current behavior use the [testing guide](TESTING.md),
+[public API](pkg/ebmlib/README.md) and [command guide](USER_GUIDE.md).
+The current public repair path writes a new candidate and leaves the source in place.
+
 ## Summary
 
 This document provides a complete summary of the PDF Repair Service implementation for ebm-lib, which was implemented to satisfy specification section 9.1 (Layer 1 – Basic Well-Formed PDF 1.7 Repairs).

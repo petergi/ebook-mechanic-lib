@@ -3,6 +3,8 @@
 ## Status
 Accepted
 
+The scope today is structural checking. Consult [the PDF adapter](../adapters/pdf/README.md) for implementation details. The original dependency evaluation below records the design rationale.
+
 ## Context
 EPUB files can contain PDF documents as embedded resources or content files. To provide comprehensive content extraction, we need a PDF parsing library capable of extracting text and metadata from PDF files.
 

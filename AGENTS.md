@@ -5,15 +5,19 @@
 - `internal/` contains core hexagonal layers: `domain/` (business logic), `ports/` (interfaces), `adapters/` (implementations).
 - `pkg/` exposes reusable public packages.
 - `tests/` and `testdata/` contain integration tests and fixtures; `examples/` shows library usage.
-- `build/` is generated output; avoid manual edits.
+- `build/` is generated output. Avoid manual edits.
+- Have a documentation specialist check every change against source, command help,
+  tests and workflows. Update all affected guides, package comments and examples
+  together. Preserve historical context, check local links and run documented
+  commands on generated data in an isolated copy.
 
 ## Build, Test, and Development Commands
 - `make install` downloads and tidies Go module dependencies.
 - `make build` builds binaries into `build/`.
-- `make run` runs all entrypoints in `cmd/` for local development.
+- The bundled command is `ebm-cli`. The separate ebook-mechanic-cli project builds `ebm`.
 - `make lint` runs `golangci-lint` across the codebase.
 - `make test` runs all tests with race detection and auto-generates fixtures.
-- `make coverage` produces `coverage.out` and `coverage.html` (CI enforces >=80%).
+- `make coverage` produces `coverage.out` and `coverage.html`. The main/develop workflow has an 80% aggregate threshold.
 - `make test-bench` runs performance benchmarks.
 - `make bench-baseline` creates performance baseline (run before optimizations).
 - `make bench-compare` compares current performance with baseline (detects regressions).
@@ -29,13 +33,13 @@
 - Unit tests should be fast (`make test-unit`), integration tests live in `tests/integration/` and can be run with `make test-integration`.
 - Name tests with Go conventions: `TestXxx`, `BenchmarkXxx`, `TestXxxIntegration` for integration focus.
 - Benchmarks measure performance across validators, reporters, and repair operations with various file sizes.
-- CI enforces performance regression detection: >20% time increase or >30% memory increase fails the build.
+- The main/develop workflow compares benchmarks on a matching baseline. Inspect raw results and verify comparisons ran. See `docs/CI.md` for the separate master workflow.
 - Before optimization work, create a baseline with `make bench-baseline`, then compare with `make bench-compare`.
 
 ## Commit & Pull Request Guidelines
 - Use Conventional Commits (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`, `perf:`, `ci:`). Example: `feat(epub): add container.xml validation`.
 - Keep PRs scoped and link relevant issues. Include a short summary of behavior changes and how you tested.
-- PRs should pass CI checks (build, lint, tests with coverage threshold, docker build) and have at least one approval.
+- PRs should pass the checks configured for their target branch and have at least one approval.
 
 ## Architecture Overview
 - The library follows a hexagonal architecture: domain logic is isolated from I/O, and adapters implement external integrations. Add new external concerns as adapters behind ports.

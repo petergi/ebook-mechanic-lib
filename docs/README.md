@@ -1,39 +1,28 @@
-# Documentation Index
+# Ebook Mechanic library documentation
 
-All project documentation lives under `docs/`. Use this index to find the right guide quickly.
+The [project README](../README.md) starts with a generated book. The tracked
+documentation here is the source for wiki synchronization. A separately
+published wiki can lag the checkout.
 
-## Getting Started
-- `docs/USER_GUIDE.md` - End-user usage for validation, repair, and reporting
-- `docs/ERROR_CODES.md` - Error code catalog and severity guidance
-- `docs/SPEC.md` - High-level specs for EPUB/PDF validation behavior
+## Current guides
 
-## Architecture
-- `docs/ARCHITECTURE.md` - Hexagonal architecture overview and system flow
-- `docs/adr/` - Architecture Decision Records (one decision per file)
-- [ADR Index](ADR-Index) - Architecture Decision Records (wiki page)
+| Task | Read |
+| --- | --- |
+| Run the bundled `ebm-cli` | [Command guide](USER_GUIDE.md) |
+| Integrate `pkg/ebmlib` and manage repair output | [Public Go API](pkg/ebmlib/README.md) |
+| Understand limits and interpret findings | [Scope](SPEC.md) and [issue catalog](ERROR_CODES.md) |
+| Navigate the source | [Architecture](ARCHITECTURE.md) and [decisions](ADR-Index.md) |
+| Exercise generated books | [Tests](TESTING.md), [fixture generation](testdata/README.md) and [integration checks](tests/integration/README.md) |
+| Check a change | [CI](CI.md), [benchmarks](BENCHMARKING.md) and [scripts](scripts/README.md) |
 
-## Wiki
-- `docs/` - GitHub wiki source (sync with `make wiki-update`)
+## Implementation notes and historical records
 
-## CLI
-- `docs/USER_GUIDE.md` - CLI usage and flags
-- `docs/adapters/reporter/README.md` - Reporting formats and configuration details
-
-## Validation and Repair
-- `docs/specs/` - EPUB and PDF validation specifications
-- `docs/adapters/epub/README.md` - EPUB validator documentation
-- `docs/adapters/pdf/README.md` - PDF validator documentation
-- `docs/PDF_REPAIR_IMPLEMENTATION.md` - Repair implementation detail and safety rules
-
-## Testing and Benchmarks
-- `docs/TEST_SUITE.md` - Test strategy and how to run the full suite
-- `docs/tests/README.md` - Test structure and fixtures
-- `docs/testdata/README.md` - Fixture generator details
-- `docs/BENCHMARKING.md` - Benchmark execution guide
-- `docs/BENCHMARK-QUICK-REF.md` - Benchmark command cheat sheet
-
-## CI/CD and Tooling
-- `docs/CI.md` - CI/CD pipeline overview
-- `docs/CI_QUICKSTART.md` - Fast setup for local validation
-- `docs/CICD_SETUP.md` - Pipeline implementation details
-- `docs/scripts/README.md` - Script helpers and automation
+- [EPUB adapter](adapters/epub/README.md), [PDF adapter](adapters/pdf/README.md)
+  and [reporters](adapters/reporter/README.md) document internal packages.
+  Applications outside this module use the public Go API.
+- [EPUB design](specs/ebm-lib-EPUB-SPEC.md) and [PDF design](specs/ebm-lib-PDF-SPEC.md)
+  describe requirements and proposals. The [current scope](SPEC.md) explains
+  what a passing report establishes.
+- Implementation summaries, benchmark results and earlier test completion
+  reports describe particular revisions. Use current test output and workflow
+  results to assess a new checkout.

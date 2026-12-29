@@ -1,5 +1,9 @@
 # **ebm-lib Master PDF Specifications**
 
+These requirements describe design targets. See the [implemented scope](../SPEC.md)
+and [current repair API](../pkg/ebmlib/README.md) before relying on an action.
+Path-based candidate creation refuses an occupied destination.
+
 **Project Name**: ebm-lib  
 **Focus**: PDF Validation, Archival (PDF/A), and Accessibility (PDF/UA) Modules  
 **Description**: Comprehensive reference for PDF handling in ebm-lib, covering basic well-formed PDF 1.7, long-term archival (PDF/A family), and universal accessibility (PDF/UA family).  

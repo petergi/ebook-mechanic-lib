@@ -1,5 +1,10 @@
 # PDF Repair Service - Limitations and Safety Guidelines
 
+Follow the [current repair workflow](REPAIR_README.md) when applying these
+limitations. Older examples use internal types. A public repair result's
+`BackupPath` identifies the candidate. Metadata repair and optimization are
+unavailable. Backup and restore helpers require unoccupied destinations.
+
 ## Overview
 
 The PDF Repair Service in ebm-lib provides **safe, automated repairs** for basic PDF 1.7 structural issues. This document outlines what can be safely repaired, what requires manual intervention, and why certain repairs are considered unsafe.
@@ -270,7 +275,7 @@ The following repairs are considered **unsafe** and require manual intervention 
 
 3. **Backup Phase**
    - Always create backup before repairs
-   - Use `CreateBackup()` or allow automatic backup
+   - Keep a separate original copy before applying any change
    - Store backup path for potential restore
 
 4. **Repair Phase**

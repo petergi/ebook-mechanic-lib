@@ -3,6 +3,8 @@
 ## Status
 Accepted
 
+Use the [fixture guide](../testdata/README.md) for the generated inputs and their actual location.
+
 ## Context
 Test fixtures need to cover each validation error category while remaining easy to locate and extend.
 

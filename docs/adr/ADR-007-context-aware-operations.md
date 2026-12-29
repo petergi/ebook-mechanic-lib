@@ -3,6 +3,8 @@
 ## Status
 Accepted
 
+Cancellation is cooperative. A blocking read can continue until control returns to the operation.
+
 ## Context
 Validation and repair can be long-running and need to support cancellation, timeouts, and future tracing integration.
 

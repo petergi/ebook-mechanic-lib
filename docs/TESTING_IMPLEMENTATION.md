@@ -1,5 +1,10 @@
 # Testing Implementation Complete
 
+**Historical implementation record.** Completion claims and examples below
+describe work at the time. For current behavior use the [testing guide](TESTING.md),
+[public API](pkg/ebmlib/README.md) and [command guide](USER_GUIDE.md).
+The current public repair path writes a new candidate and leaves the source in place.
+
 ## Summary
 
 A comprehensive test suite and fixture infrastructure has been fully implemented for the ebm-lib project, providing extensive coverage of EPUB and PDF validation and repair functionality with a target of ≥80% code coverage.

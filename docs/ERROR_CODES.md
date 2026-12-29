@@ -1,5 +1,19 @@
 # ebm-lib Error Code Catalog
 
+## Using the catalog
+
+Read the actual issue code, severity, message and location from the report.
+The sections below are a historical diagnostic reference. Sample JSON fields
+and repairability labels are illustrative. Use the preview for the selected
+book and verify the output before accepting an action.
+
+For current code definitions see the [EPUB validators](../internal/adapters/epub),
+[PDF structure checks](../internal/adapters/pdf/structure_validator.go) and
+[public report types](../pkg/ebmlib/client.go). For command exit codes, see
+[the command guide](USER_GUIDE.md).
+
+## Original catalog
+
 **Version:** 1.0  
 **Last Updated:** December 2025  
 **Specification Alignment:** EPUB 3.3, PDF 1.7 (ISO 32000-1:2008)
@@ -17,7 +31,7 @@
 
 ## Overview
 
-This document provides a comprehensive catalog of all validation error codes used in ebm-lib. Each error code follows a structured format and includes:
+The original catalog used the following fields to explain a finding.
 
 - **Code:** Unique identifier (e.g., "EPUB-CONTAINER-001")
 - **Severity:** Critical, Error, Warning, or Info
