@@ -1,17 +1,16 @@
 package main
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
 
 	"github.com/spf13/cobra"
 
+	"github.com/petergi/ebook-mechanic-lib/internal/bookio"
 	"github.com/petergi/ebook-mechanic-lib/internal/cli"
 	"github.com/petergi/ebook-mechanic-lib/internal/domain"
 )
@@ -71,7 +70,7 @@ func newValidateCmd(root *rootFlags) *cobra.Command {
 				if flags.fileType == "" {
 					return fmt.Errorf("stdin requires --type epub or pdf")
 				}
-				data, err := io.ReadAll(bufio.NewReader(os.Stdin))
+				data, err := bookio.Read(ctx, cmd.InOrStdin(), bookio.MaxBook)
 				if err != nil {
 					return fmt.Errorf("read stdin: %w", err)
 				}

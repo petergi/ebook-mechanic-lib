@@ -936,3 +936,9 @@ startxref
 999999
 `)
 }
+
+func TestUnimplementedMetadata(t *testing.T) {
+	if r, e := NewRepairService().RepairMetadata(context.Background(), "unused.pdf"); e == nil || r != nil {
+		t.Fatal("reported success without a metadata repair")
+	}
+}

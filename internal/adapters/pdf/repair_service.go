@@ -125,39 +125,23 @@ func (r *RepairServiceImpl) CanRepair(_ context.Context, err *domain.ValidationE
 }
 
 // CreateBackup creates a copy of the PDF at backupPath.
-func (r *RepairServiceImpl) CreateBackup(_ context.Context, filePath string, backupPath string) error {
-	sourceFile, err := os.Open(filePath) //nolint:gosec
-	if err != nil {
-		return fmt.Errorf("failed to open source file: %w", err)
-	}
-	defer func() {
-		_ = sourceFile.Close()
-	}()
-
-	destFile, err := os.Create(backupPath) //nolint:gosec
-	if err != nil {
-		return fmt.Errorf("failed to create backup file: %w", err)
-	}
-	defer func() {
-		_ = destFile.Close()
-	}()
-
-	_, err = io.Copy(destFile, sourceFile)
-	if err != nil {
-		return fmt.Errorf("failed to copy file: %w", err)
-	}
-
-	return nil
+func (r *RepairServiceImpl) CreateBackup(ctx context.Context, filePath, backupPath string) error {
+	return bookio.Copy(ctx, filePath, backupPath)
 }
 
-// RestoreBackup restores the original file from backupPath.
+// RestoreBackup copies the snapshot to an unoccupied original path.
 func (r *RepairServiceImpl) RestoreBackup(ctx context.Context, backupPath string, originalPath string) error {
 	return r.CreateBackup(ctx, backupPath, originalPath)
 }
 
 // RepairStructure runs structure-focused repair steps.
 func (r *RepairServiceImpl) RepairStructure(ctx context.Context, filePath string) (*ports.RepairResult, error) {
-	data, err := os.ReadFile(filePath) //nolint:gosec
+	input, err := os.Open(filePath) //nolint:gosec
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = input.Close() }()
+	data, err := bookio.Read(ctx, input, bookio.MaxBook)
 	if err != nil {
 		return nil, fmt.Errorf("failed to read file: %w", err)
 	}
@@ -176,13 +160,9 @@ func (r *RepairServiceImpl) RepairStructure(ctx context.Context, filePath string
 	return r.Apply(ctx, filePath, preview)
 }
 
-// RepairMetadata runs metadata-focused repair steps.
+// RepairMetadata reports that this operation is unavailable.
 func (r *RepairServiceImpl) RepairMetadata(_ context.Context, _ string) (*ports.RepairResult, error) {
-	return &ports.RepairResult{
-		Success:        true,
-		ActionsApplied: make([]ports.RepairAction, 0),
-		BackupPath:     "",
-	}, nil
+	return nil, fmt.Errorf("PDF metadata repair is not implemented")
 }
 
 // OptimizeFile writes an optimized PDF stream to writer.

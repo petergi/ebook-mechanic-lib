@@ -82,7 +82,7 @@ func newBatchCmd(root *rootFlags) *cobra.Command {
 		Short: "Repair multiple files",
 		Example: strings.Join([]string{
 			"  ebm-cli batch repair ./books --in-place --backup",
-			"  ebm-cli batch repair ./library --jobs 4 --backup-dir ./backups",
+			"  ebm-cli batch repair ./library --jobs 4 --in-place --backup --backup-dir ./backups",
 		}, "\n"),
 		Args: cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -122,7 +122,7 @@ func newBatchCmd(root *rootFlags) *cobra.Command {
 		},
 	}
 
-	repairCmd.Flags().BoolVar(&flags.inPlace, "in-place", false, "Repair files in place using atomic replace")
+	repairCmd.Flags().BoolVar(&flags.inPlace, "in-place", false, "Repair files in place with a verified backup (requires --backup)")
 	repairCmd.Flags().BoolVar(&flags.backup, "backup", false, "Create backup before in-place repair")
 	repairCmd.Flags().StringVar(&flags.backupDir, "backup-dir", "", "Directory to place backups")
 	cmd.AddCommand(validateCmd)

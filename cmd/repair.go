@@ -113,7 +113,7 @@ func newRepairCmd(root *rootFlags) *cobra.Command {
 	}
 
 	cmd.Flags().StringVarP(&flags.output, "output", "o", "", "Output path for repaired file")
-	cmd.Flags().BoolVar(&flags.inPlace, "in-place", false, "Repair file in place using atomic replace")
+	cmd.Flags().BoolVar(&flags.inPlace, "in-place", false, "Repair file in place with a verified backup (requires --backup)")
 	cmd.Flags().BoolVar(&flags.backup, "backup", false, "Create backup before in-place repair")
 	cmd.Flags().StringVar(&flags.backupDir, "backup-dir", "", "Directory to place backups")
 

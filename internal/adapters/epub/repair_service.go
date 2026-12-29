@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"github.com/petergi/ebook-mechanic-lib/internal/bookio"
 	"io"
-	"os"
 	"path"
 	"path/filepath"
 	"strings"
@@ -149,32 +148,11 @@ func (r *RepairServiceImpl) CanRepair(_ context.Context, err *domain.ValidationE
 }
 
 // CreateBackup creates a copy of the EPUB at backupPath.
-func (r *RepairServiceImpl) CreateBackup(_ context.Context, filePath string, backupPath string) error {
-	sourceFile, err := os.Open(filePath) //nolint:gosec
-	if err != nil {
-		return fmt.Errorf("failed to open source file: %w", err)
-	}
-	defer func() {
-		_ = sourceFile.Close()
-	}()
-
-	destFile, err := os.Create(backupPath) //nolint:gosec
-	if err != nil {
-		return fmt.Errorf("failed to create backup file: %w", err)
-	}
-	defer func() {
-		_ = destFile.Close()
-	}()
-
-	_, err = io.Copy(destFile, sourceFile)
-	if err != nil {
-		return fmt.Errorf("failed to copy file: %w", err)
-	}
-
-	return nil
+func (r *RepairServiceImpl) CreateBackup(ctx context.Context, filePath, backupPath string) error {
+	return bookio.Copy(ctx, filePath, backupPath)
 }
 
-// RestoreBackup restores the original file from backupPath.
+// RestoreBackup copies the snapshot to an unoccupied original path.
 func (r *RepairServiceImpl) RestoreBackup(ctx context.Context, backupPath string, originalPath string) error {
 	return r.CreateBackup(ctx, backupPath, originalPath)
 }
